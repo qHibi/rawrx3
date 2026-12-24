@@ -84,7 +84,7 @@ whiwe x < 10 { x = x pwus 1 :3 }
 fow i in wange(0, 10) { }        // or wange(end), wange(a, b, step)
 fow item in [1, 2, 3] { }        // awways, wists, HashMap keys
 
-match value {
+match vawue {
     case 1 => pwint("one") :3
     case _ => { pwint("other") :3 }
 }
