@@ -3,7 +3,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -23,6 +28,8 @@
 #endif
 
 namespace rawr {
+
+inline std::vector<std::string>& program_args() { static std::vector<std::string> a; return a; }
 
 // ---------------------------------------------------------------- colors
 // Panics are colored on terminals. A program's own stdout stays plain unless
@@ -416,6 +423,12 @@ template <class T, long long N = -1> struct List : Obj {  // List<T> (N = -1) an
         return static_cast<std::size_t>(i);
     }
     bool has(const T& x) const { for (const auto& y : items) if (y == x) return true; return false; }
+    Opt<T> pop() {
+        if (items.empty()) return Opt<T>();
+        T last = items.back();
+        items.pop_back();
+        return Opt<T>::some(last);
+    }
     std::string show() const {
         std::string s = "[";
         for (std::size_t i = 0; i < items.size(); ++i) s += (i ? ", " : "") + str(T(items[i]));
@@ -461,5 +474,98 @@ template <class K, class V> struct Map : Obj {  // fixed key set, insertion orde
         return s + "}";
     }
 };
+
+// ---------------------------------------------------------------- natives of the standard library
+namespace ny {
+#define RAWR_MATH(f) inline double f(double x) { return std::f(x); }
+RAWR_MATH(sqrt) RAWR_MATH(cbrt) RAWR_MATH(sin) RAWR_MATH(cos) RAWR_MATH(tan) RAWR_MATH(asin)
+RAWR_MATH(acos) RAWR_MATH(atan) RAWR_MATH(exp) RAWR_MATH(log) RAWR_MATH(log2) RAWR_MATH(log10)
+RAWR_MATH(floor) RAWR_MATH(ceil) RAWR_MATH(round) RAWR_MATH(trunc)
+#undef RAWR_MATH
+inline double pow(double a, double b) { return std::pow(a, b); }
+inline double atan2(double a, double b) { return std::atan2(a, b); }
+inline double fmod(double a, double b) { return std::fmod(a, b); }
+
+inline void write(const std::string& s) { std::cout << s; }
+inline void flush() { std::cout.flush(); }
+inline void ewrite(const std::string& s) { std::cout.flush(); std::cerr << s; }
+inline bool stdin_done() { return std::cin.peek() == std::char_traits<char>::eof(); }
+inline std::string read_all() {
+    return std::string(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
+}
+inline std::string paint(const std::string& s, const std::string& code) {  // asked for, so terminals get it
+    static const bool on = colors(1);
+    return on ? "\033[" + code + "m" + s + "\033[0m" : s;
+}
+
+inline std::filesystem::path file_path(const std::string& s) { return std::filesystem::u8path(s); }
+inline Opt<std::string> read_file(const std::string& path) {
+    std::error_code e;
+    if (!std::filesystem::is_regular_file(file_path(path), e)) return Opt<std::string>();
+    std::ifstream in(file_path(path), std::ios::binary);
+    if (!in) return Opt<std::string>();
+    return Opt<std::string>::some(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+}
+inline bool write_file(const std::string& path, const std::string& text, bool append) {
+    std::ofstream out(file_path(path), std::ios::binary | (append ? std::ios::app : std::ios::trunc));
+    out << text;
+    out.close();
+    return out.good();
+}
+inline bool exists(const std::string& p) { std::error_code e; return std::filesystem::exists(file_path(p), e); }
+inline bool is_dir(const std::string& p) { std::error_code e; return std::filesystem::is_directory(file_path(p), e); }
+inline bool remove(const std::string& p) { std::error_code e; return std::filesystem::remove(file_path(p), e); }
+inline bool mkdir(const std::string& p) {
+    std::error_code e;
+    std::filesystem::create_directories(file_path(p), e);
+    return !e && is_dir(p);
+}
+inline Rc<List<std::string>> list_dir(const std::string& p) {
+    std::vector<std::string> names;
+    std::error_code e;
+    for (std::filesystem::directory_iterator it(file_path(p), e), end; !e && it != end; it.increment(e))
+        names.push_back(it->path().filename().u8string());
+    std::sort(names.begin(), names.end());
+    return Rc<List<std::string>>(new List<std::string>(std::move(names)));
+}
+
+inline Rc<List<std::string>> args() { return Rc<List<std::string>>(new List<std::string>(program_args())); }
+inline void exit(int32_t code) { std::cout.flush(); std::exit(code); }
+
+inline Rc<List<std::string>> split(const std::string& s, const std::string& sep) {
+    std::vector<std::string> parts;
+    std::size_t from = 0;
+    for (std::size_t at; !sep.empty() && (at = s.find(sep, from)) != std::string::npos; from = at + sep.size())
+        parts.push_back(s.substr(from, at - from));
+    parts.push_back(s.substr(from));
+    return Rc<List<std::string>>(new List<std::string>(std::move(parts)));
+}
+inline int32_t find(const std::string& s, const std::string& part) {  // in characters, like len
+    const std::size_t at = s.find(part);
+    return at == std::string::npos ? -1 : static_cast<int32_t>(len(s.substr(0, at)));
+}
+inline std::string slice(const std::string& s, int32_t from, int32_t to) {
+    std::string out;
+    int32_t n = -1;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80) ++n;
+        if (n >= from && n < to) out += static_cast<char>(c);
+    }
+    return out;
+}
+inline Opt<int64_t> parse_int(const std::string& s) {
+    if (s.empty() || std::isspace(static_cast<unsigned char>(s[0]))) return Opt<int64_t>();
+    char* end = nullptr;
+    errno = 0;
+    const long long v = std::strtoll(s.c_str(), &end, 10);
+    return errno || end != s.c_str() + s.size() ? Opt<int64_t>() : Opt<int64_t>::some(v);
+}
+inline Opt<double> parse_float(const std::string& s) {
+    if (s.empty() || std::isspace(static_cast<unsigned char>(s[0]))) return Opt<double>();
+    char* end = nullptr;
+    const double v = std::strtod(s.c_str(), &end);
+    return end != s.c_str() + s.size() ? Opt<double>() : Opt<double>::some(v);
+}
+}  // namespace ny
 
 }  // namespace rawr

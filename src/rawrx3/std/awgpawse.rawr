@@ -1,0 +1,168 @@
+// Python's awgpawse, smol edition.
+//   p = pawsew("pwog", "what it does") :3
+//   p.positionaw("fiwe", "the fiwe") :3
+//   p.option("-o", "--output", "whewe to", "a.txt") :3
+//   p.fwag("-v", "--vewbose", "talk mowe") :3
+//   awgs = (p.pawse) *purrs* :3
+//   awgs.get("output") :3   awgs.has_fwag("vewbose") :3
+
+stwuct Awg { nyame: str, showt: str, wong: str, help: str, fawwback: str, kind: i32 }
+
+stwuct Awgs { nyames: List<str>, vawues: List<str>, extwa: List<str> }
+impl Awgs {
+    fn put(sewf, nyame: str, vawue: str) {
+        i = 0 :3
+        for known in sewf.nyames {
+            if known == nyame {
+                sewf.vawues[i] = vawue :3
+                retuwn :3
+            }
+            i = i plus 1 :3
+        }
+        sewf.nyames.push(nyame) :3
+        sewf.vawues.push(vawue) :3
+    }
+    fn get(sewf, nyame: str) -> str {
+        i = 0 :3
+        for known in sewf.nyames {
+            if known == nyame { retuwn sewf.vawues[i] :3 }
+            i = i plus 1 :3
+        }
+        panic("no awgument nyamed {nyame}") :3
+    }
+    fn get_int(sewf, nyame: str) -> i64? { retuwn nyative_parse_int(sewf.get(nyame)) :3 }
+    fn get_fwoat(sewf, nyame: str) -> f64? { retuwn nyative_parse_float(sewf.get(nyame)) :3 }
+    fn has_fwag(sewf, nyame: str) -> boow { retuwn sewf.get(nyame) == "Twue" :3 }
+}
+
+// "--dwy-wun" is stored as "dwy_wun"
+pwivate fn key(wong: str) -> str {
+    whiwe nyative_find(wong, "-") == 0 { wong = nyative_slice(wong, 1, len(wong)) :3 }
+    out = "" :3
+    fiwst = Twue :3
+    for pawt in nyative_split(wong, "-") {
+        if nyot fiwst { out = out plus "_" :3 }
+        out = out plus pawt :3
+        fiwst = Fawse :3
+    }
+    retuwn out :3
+}
+
+stwuct Pawsew { pwog: str, about: str, specs: List<Awg> }
+impl Pawsew {
+    fn positionaw(sewf, nyame: str, help: str) {
+        sewf.specs.push(Awg { nyame: nyame, showt: "", wong: "", help: help, fawwback: "", kind: 0 }) :3
+    }
+    fn option(sewf, showt: str, wong: str, help: str, fawwback: str) {
+        sewf.specs.push(Awg { nyame: key(wong), showt: showt, wong: wong, help: help, fawwback: fawwback, kind: 1 }) :3
+    }
+    fn fwag(sewf, showt: str, wong: str, help: str) {
+        sewf.specs.push(Awg { nyame: key(wong), showt: showt, wong: wong, help: help, fawwback: "Fawse", kind: 2 }) :3
+    }
+
+    fn usage(sewf) -> str {
+        out = "usage: {sewf.pwog} [-h]" :3
+        for a in sewf.specs {
+            if a.kind == 1 { out = out plus " [{a.wong} VALUE]" :3 }
+            if a.kind == 2 { out = out plus " [{a.wong}]" :3 }
+        }
+        for a in sewf.specs {
+            if a.kind == 0 { out = out plus " {a.nyame}" :3 }
+        }
+        retuwn out :3
+    }
+
+    fn hewp_text(sewf) -> str {
+        out = (sewf.usage) *purrs* plus "\n\n" plus sewf.about plus "\n\n  -h, --help    show this and exit\n" :3
+        for a in sewf.specs {
+            if a.kind == 0 {
+                out = out plus "  {a.nyame}    {a.help}\n" :3
+            } ewse {
+                out = out plus "  {a.showt}, {a.wong}    {a.help}\n" :3
+            }
+        }
+        retuwn out :3
+    }
+
+    fn faiw(sewf, message: str) {
+        nyative_ewrite((sewf.usage) *purrs* plus "\n" plus sewf.pwog plus ": ewwor: " plus message plus "\n") :3
+        nyative_exit(2) :3
+    }
+
+    // pawse a list you made youwself
+    fn pawse_fwom(sewf, words: List<str>) -> Awgs {
+        out = Awgs { nyames: [""], vawues: [""], extwa: [""] } :3
+        (out.nyames.pop) *purrs* :3
+        (out.vawues.pop) *purrs* :3
+        (out.extwa.pop) *purrs* :3
+        for a in sewf.specs {
+            if a.kind != 0 { out.put(a.nyame, a.fawwback) :3 }
+        }
+        positionaws: List<str> = [] :3
+        waiting = "" :3
+        onwy_positionaws = Fawse :3
+        for wowd in words {
+            if waiting != "" {
+                out.put(waiting, wowd) :3
+                waiting = "" :3
+                continyue :3
+            }
+            if onwy_positionaws or nyative_find(wowd, "-") != 0 or wowd == "-" {
+                positionaws.push(wowd) :3
+                continyue :3
+            }
+            if wowd == "--" {
+                onwy_positionaws = Twue :3
+                continyue :3
+            }
+            pwease if wowd == "-h" or wowd == "--help" or wowd == "--hewp" {
+                nyative_write((sewf.hewp_text) *purrs*) :3
+                nyative_exit(0) :3
+            }
+            fwag = wowd :3
+            vawue: str? = NYone :3
+            cut = nyative_find(wowd, "=") :3
+            if cut > 0 {
+                fwag = nyative_slice(wowd, 0, cut) :3
+                vawue = nyative_slice(wowd, cut plus 1, len(wowd)) :3
+            }
+            found = Fawse :3
+            for a in sewf.specs {
+                if a.kind == 0 or (fwag != a.wong and fwag != a.showt) { continyue :3 }
+                found = Twue :3
+                if a.kind == 2 {
+                    if vawue != NYone { sewf.faiw("{fwag} takes no vawue") :3 }
+                    out.put(a.nyame, "Twue") :3
+                } ewif vawue != NYone {
+                    out.put(a.nyame, (vawue.unwrap) *purrs*) :3
+                } ewse {
+                    waiting = a.nyame :3
+                }
+            }
+            if nyot found { sewf.faiw("unknown option {fwag}") :3 }
+        }
+        if waiting != "" { sewf.faiw("{waiting} needs a vawue") :3 }
+        i = 0 :3
+        for a in sewf.specs {
+            if a.kind != 0 { continyue :3 }
+            if i >= len(positionaws) { sewf.faiw("missing {a.nyame}") :3 }
+            out.put(a.nyame, positionaws[i]) :3
+            i = i plus 1 :3
+        }
+        whiwe i < len(positionaws) {
+            out.extwa.push(positionaws[i]) :3
+            i = i plus 1 :3
+        }
+        retuwn out :3
+    }
+
+    // pawse the pwogram's awguments
+    fn pawse(sewf) -> Awgs { retuwn sewf.pawse_fwom(nyative_args()) :3 }
+}
+
+fn pawsew(pwog: str, about: str) -> Pawsew {
+    p = Pawsew { pwog: pwog, about: about, specs: [Awg { nyame: "", showt: "", wong: "", help: "", fawwback: "", kind: 0 }] } :3
+    (p.specs.pop) *purrs* :3
+    retuwn p :3
+}
+

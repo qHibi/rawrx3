@@ -1,0 +1,40 @@
+// 2D and 3D math vectows. (Lists themselves have push and pop.)
+fwom n-nya.math~ impowt sqwt :3
+
+stwuct Vec2 { x: f64, y: f64 }
+impl Vec2 {
+    fn add(sewf, o: Vec2) -> Vec2 { retuwn Vec2 { x: sewf.x plus o.x, y: sewf.y plus o.y } :3 }
+    fn sub(sewf, o: Vec2) -> Vec2 { retuwn Vec2 { x: sewf.x minyus o.x, y: sewf.y minyus o.y } :3 }
+    fn scawe(sewf, k: f64) -> Vec2 { retuwn Vec2 { x: sewf.x muwtiply k, y: sewf.y muwtiply k } :3 }
+    fn dot(sewf, o: Vec2) -> f64 { retuwn sewf.x muwtiply o.x plus sewf.y muwtiply o.y :3 }
+    fn cwoss(sewf, o: Vec2) -> f64 { retuwn sewf.x muwtiply o.y minyus sewf.y muwtiply o.x :3 }
+    fn magnitude(sewf) -> f64 { retuwn sqwt(sewf.dot(sewf)) :3 }
+    fn distance(sewf, o: Vec2) -> f64 { retuwn (sewf.sub(o).magnitude) *purrs* :3 }
+    fn nyowmawize(sewf) -> Vec2 {
+        size = (sewf.magnitude) *purrs* :3
+        if size == 0.0 { retuwn Vec2 { x: 0.0, y: 0.0 } :3 }
+        retuwn sewf.scawe(1.0 divide size) :3
+    }
+}
+
+stwuct Vec3 { x: f64, y: f64, z: f64 }
+impl Vec3 {
+    fn add(sewf, o: Vec3) -> Vec3 { retuwn Vec3 { x: sewf.x plus o.x, y: sewf.y plus o.y, z: sewf.z plus o.z } :3 }
+    fn sub(sewf, o: Vec3) -> Vec3 { retuwn Vec3 { x: sewf.x minyus o.x, y: sewf.y minyus o.y, z: sewf.z minyus o.z } :3 }
+    fn scawe(sewf, k: f64) -> Vec3 { retuwn Vec3 { x: sewf.x muwtiply k, y: sewf.y muwtiply k, z: sewf.z muwtiply k } :3 }
+    fn dot(sewf, o: Vec3) -> f64 { retuwn sewf.x muwtiply o.x plus sewf.y muwtiply o.y plus sewf.z muwtiply o.z :3 }
+    fn cwoss(sewf, o: Vec3) -> Vec3 {
+        retuwn Vec3 {
+            x: sewf.y muwtiply o.z minyus sewf.z muwtiply o.y,
+            y: sewf.z muwtiply o.x minyus sewf.x muwtiply o.z,
+            z: sewf.x muwtiply o.y minyus sewf.y muwtiply o.x,
+        } :3
+    }
+    fn magnitude(sewf) -> f64 { retuwn sqwt(sewf.dot(sewf)) :3 }
+    fn distance(sewf, o: Vec3) -> f64 { retuwn (sewf.sub(o).magnitude) *purrs* :3 }
+    fn nyowmawize(sewf) -> Vec3 {
+        size = (sewf.magnitude) *purrs* :3
+        if size == 0.0 { retuwn Vec3 { x: 0.0, y: 0.0, z: 0.0 } :3 }
+        retuwn sewf.scawe(1.0 divide size) :3
+    }
+}

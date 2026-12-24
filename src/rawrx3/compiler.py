@@ -84,6 +84,22 @@ def cstring(text):
     return f'std::string("{out}", {len(data)})'
 
 
+OPT_STR, STRINGS = Type("opt", (STW,)), Type("list", (STW,))
+NATIVE_SIGNATURES = {  # name -> (parameter types, return type)
+    **{name: ((F64,), F64) for name in
+       "sqrt cbrt sin cos tan asin acos atan exp log log2 log10 floor ceil round trunc".split()},
+    "pow": ((F64, F64), F64), "atan2": ((F64, F64), F64), "fmod": ((F64, F64), F64),
+    "write": ((STW,), VOID), "ewrite": ((STW,), VOID), "flush": ((), VOID),
+    "stdin_done": ((), BOOW), "read_all": ((), STW), "paint": ((STW, STW), STW),
+    "read_file": ((STW,), OPT_STR), "write_file": ((STW, STW, BOOW), BOOW),
+    "exists": ((STW,), BOOW), "is_dir": ((STW,), BOOW), "remove": ((STW,), BOOW),
+    "mkdir": ((STW,), BOOW), "list_dir": ((STW,), STRINGS),
+    "args": ((), STRINGS), "exit": ((I32,), VOID),
+    "split": ((STW, STW), STRINGS), "find": ((STW, STW), I32), "slice": ((STW, I32, I32), STW),
+    "parse_int": ((STW,), Type("opt", (Type("i64"),))), "parse_float": ((STW,), Type("opt", (F64,))),
+}
+
+
 class Cascade(Exception):
     """A mistake caused by an earlier one; saying it again helps nobody."""
 
@@ -1224,6 +1240,8 @@ class Compiler:
             t, v = self.expr(func, None)
             return self.call_value(t, v, args, node)
         name = func.name
+        if func.mod.trusted and name.startswith("nyative_"):
+            return self.native(node, name[len("nyative_"):], args)
         if not self.exists(name, func):
             builtin = self.builtin_name(func)
             if builtin:
@@ -1268,7 +1286,8 @@ class Compiler:
             return f"rawr::paint({text}, {self.color(t, v)})"
 
         if name == "pwint":
-            parts = [colored(a) for a in args]
+            # turned into text right away: a later awgument may change an earlier one
+            parts = [self.tmp(STW, colored(a)) for a in args]
             line = ' << " " << '.join(parts) if parts else '""'
             self.emit(f"std::cout << {line} << '\\n';")
             return VOID, ""
@@ -1332,6 +1351,14 @@ class Compiler:
         ok = name == "Ok"
         v = self.value(a, want.args[0 if ok else 1])
         return want, self.tmp(want, f"{self.cpp(want)}::{'ok' if ok else 'err'}({v})")
+
+    def native(self, node, name, args):
+        """A C++ function only the standard library may call (namespace rawr::ny)."""
+        params, ret = NATIVE_SIGNATURES[name]
+        if len(args) != len(params):
+            err(f"'{name}' takes {len(params)} awgument(s)", node)
+        values = [self.value(a, p) for a, p in zip(args, params)]
+        return self.result(ret, f"rawr::ny::{name}({', '.join(values)})")
 
     def method_call(self, node, func, args, expected):
         base, name = func.value, func.name
@@ -1405,6 +1432,14 @@ class Compiler:
         if t.name in ("list", "arr") and name == "has" and comparable(t.args[0]):
             check(1)
             return self.result(BOOW, f"{v}->has({self.value(args[0], t.args[0])})")
+        if t.name == "list" and name == "push":
+            check(1)
+            self.emit(f"{v}->items.push_back({self.value(args[0], t.args[0])});")
+            return VOID, ""
+        if t.name == "list" and name == "pop":
+            purr(0)
+            check(0)
+            return self.result(Type("opt", (t.args[0],)), f"{v}->pop()")
         if t.name in ("opt", "resuwt"):
             flag = "has" if t.name == "opt" else "is_ok"
             if name == ("is_some" if t.name == "opt" else "is_ok"):
@@ -1520,7 +1555,8 @@ class Compiler:
             out.append("};")
         out += self.out_protos + self.out_globals + defs + self.out_funcs
         out.append("static void rawr_toplevel() {\n" + "\n".join(main_lines) + "\n}")
-        out.append("int main() {\nstd::ios::sync_with_stdio(false);\nrawr_toplevel();\nreturn 0;\n}")
+        out.append("int main(int argc, char** argv) {\nstd::ios::sync_with_stdio(false);\n"
+                   "for (int i = 1; i < argc; ++i) rawr::program_args().push_back(argv[i]);\nrawr_toplevel();\nreturn 0;\n}")
         return "\n".join(out) + "\n"
 
 

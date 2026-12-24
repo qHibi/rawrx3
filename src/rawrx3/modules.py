@@ -7,7 +7,9 @@ from .parser import Module, parse
 from .uwufy import is_uwu, uwufy_identifier
 
 STD = os.path.join(os.path.dirname(__file__), "std")
-ALIASES = {"pwelude": "prelude", "itewatows": "itewators"}
+ALIASES = {"pwelude": "prelude", "itewatows": "itewators", "vectors": "vectows", "vector": "vectows",
+           "printing": "pwinting", "filesystem": "fiwesystem", "fs": "fiwesystem",
+           "argparse": "awgpawse"}
 PRELUDE = {"pwint", "len", "uwu", "panic", "str", "Some", "Ok", "Err", "weak"}
 # built into the compiler, but only after they are impowted
 NATIVES = {"nya.prelude": PRELUDE, "nya.sys": {"read_line", "read_line_raw"},

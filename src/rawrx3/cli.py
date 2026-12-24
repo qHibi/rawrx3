@@ -90,6 +90,10 @@ def play():
 
 def main(argv=None):
     ap = parser()
+    argv = sys.argv[1:] if argv is None else list(argv)
+    extra = []
+    if "--" in argv:  # everything after it belongs to your program
+        argv, extra = argv[:argv.index("--")], argv[argv.index("--") + 1:]
     args = ap.parse_args(argv)
     try:
         rude = state.load()
@@ -179,6 +183,6 @@ def main(argv=None):
             stderr().print(Text.from_ansi(result.stderr))
             return 1
         if args.command == "run":
-            return subprocess.run([output]).returncode
+            return subprocess.run([output, *extra]).returncode
     stdout().print(Text.assemble(("built ", "bold green"), (output, "bold cyan")))
     return 0

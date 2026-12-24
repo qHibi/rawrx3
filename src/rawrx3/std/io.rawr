@@ -1,0 +1,14 @@
+// stdin, stdout and stderr, nothing added
+fn wwite(text: str) { nyative_write(text) :3 }
+fn wwitewn(text: str) { nyative_write(text plus "\n") :3 }
+fn ewwite(text: str) { nyative_ewrite(text) :3 }
+fn ewwitewn(text: str) { nyative_ewrite(text plus "\n") :3 }
+fn fwush() { nyative_flush() :3 }
+fn input_done() -> boow { retuwn nyative_stdin_done() :3 }
+fn wead_all() -> str { retuwn nyative_read_all() :3 }
+
+fn ask(question: str) -> str {
+    nyative_write(question) :3
+    nyative_flush() :3
+    retuwn read_line_raw() :3
+}

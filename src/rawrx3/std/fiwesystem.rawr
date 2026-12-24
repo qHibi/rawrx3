@@ -1,0 +1,31 @@
+// fiwes and diwectowies
+fn wead(path: str) -> Result<str, str> {
+    match nyative_read_file(path) {
+        case Some(text) => retuwn Ok(text) :3
+        case NYone => retuwn Err("can't wead {path}") :3
+    }
+}
+fn wwite(path: str, text: str) -> Result<boow, str> {
+    if nyative_write_file(path, text, Fawse) { retuwn Ok(Twue) :3 }
+    retuwn Err("can't wwite {path}") :3
+}
+fn append(path: str, text: str) -> Result<boow, str> {
+    if nyative_write_file(path, text, Twue) { retuwn Ok(Twue) :3 }
+    retuwn Err("can't append to {path}") :3
+}
+fn wead_lines(path: str) -> Result<List<str>, str> {
+    text = wead(path)? :3
+    lines = nyative_split(text, "\n") :3
+    if len(text) == 0 or nyative_slice(text, len(text) minyus 1, len(text)) == "\n" { (lines.pop) *purrs* :3 }
+    retuwn Ok(lines) :3
+}
+fn exists(path: str) -> boow { retuwn nyative_exists(path) :3 }
+fn is_diw(path: str) -> boow { retuwn nyative_is_dir(path) :3 }
+fn wemove(path: str) -> boow { retuwn nyative_remove(path) :3 }
+fn make_diws(path: str) -> boow { retuwn nyative_mkdir(path) :3 }
+fn wist_diw(path: str) -> List<str> { retuwn nyative_list_dir(path) :3 }
+fn join_path(a: str, b: str) -> str {
+    if len(a) == 0 { retuwn b :3 }
+    if nyative_slice(a, len(a) minyus 1, len(a)) == "/" { retuwn a plus b :3 }
+    retuwn a plus "/" plus b :3
+}

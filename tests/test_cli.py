@@ -41,13 +41,13 @@ def test_everything_is_colored_when_forced(tmp_path, capsys, monkeypatch, argv):
 def test_emit_is_plain_cpp_when_piped(tmp_path, capsys):
     assert main(["emit", write(tmp_path, "pwint(1) :3")]) == 0
     out = capsys.readouterr().out
-    assert "int main()" in out and "\033" not in out
+    assert "int main(" in out and "\033" not in out
 
 
 def test_emit_to_file(tmp_path, capsys):
     target = tmp_path / "out.cpp"
     assert main(["emit", write(tmp_path, "pwint(1) :3"), "-o", str(target)]) == 0
-    assert "int main()" in target.read_text(encoding="utf-8")
+    assert "int main(" in target.read_text(encoding="utf-8")
     assert "wrote" in capsys.readouterr().out
 
 

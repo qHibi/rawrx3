@@ -117,6 +117,9 @@ def _quoted(raw, pos, level, options):
         raise RawrError(f"quotes awe fow {{interpolation}} and you gave me nyothing to put in! "
                         f"If you just want plain text, stutter it: {fix}", pos, soft=True,
                         fix=(column, column + len(raw), fix))
+    # with nothing to interpolate, quotes stand in for a stutter string: exact text
+    if len(parts) == 1 or options["trusted"]:
+        return parts
     seen = [0, False]
     return [uwufy_text(p, level, seen, p is parts[-1]) if isinstance(p, str) else p for p in parts]
 

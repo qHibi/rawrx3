@@ -317,3 +317,30 @@ made with `:3`
 
 The compiler keeps its state in `~/.config/rawrx3/` (`config.toml` has the highlight `theme`).
 Meddling with `.compiler_status.toml` stops it from running until you delete the whole folder.
+
+## The `nya` standard library
+
+| module | what is in it |
+|---|---|
+| `nya.math` | `pi tau e`, `sqwt cbwt pow exp log log2 log10`, trig, `fwoow ceiw wound twunc fmod`, `abs min max cwamp gcd factowiaw` |
+| `nya.vectows` (`vectors`) | `Vec2`, `Vec3`: `add sub scawe dot cwoss magnitude distance nyowmawize` |
+| `nya.io` | `wwite wwitewn ewwite ewwitewn fwush input_done wead_all ask` |
+| `nya.pwinting` (`printing`) | colors, `wepeat pad_weft pad_wight join ruwe box tabwe` |
+| `nya.fiwesystem` (`filesystem`) | `wead wwite append wead_lines exists is_diw wemove make_diws wist_diw join_path` |
+| `nya.awgpawse` (`argparse`) | `pawsew`, then `positionaw option fwag pawse`; `get get_int get_fwoat has_fwag` |
+
+Lists can `push(x)` and `(pop) *purrs*`. Arguments after `--` go to your program:
+`rawrx3 run a.rawr -- -v --count=5`. A quoted string with a `{}` is uwufied; one
+without (only allowed if it doesn't start with a letter, like `"--verbose"` or `"/tmp/x"`) is kept exact.
+
+```
+fwom n-nya.math~ as m impowt pi as pie :3
+impowt n-nya.awgpawse~ as ap :3
+
+fn main() {
+    p = ap.pawsew(d-demo~, t-twies things~) :3
+    p.positionaw(f-fiwe~, a-a fiwe~) :3
+    awgs = (p.pawse) *purrs* :3
+    pwint(awgs.get(f-fiwe~), pie, m.sqwt(16.0)) :3
+}
+```
