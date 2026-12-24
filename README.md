@@ -51,7 +51,7 @@ Needs [`rich`](https://github.com/Textualize/rich); `uv` installs it for you, or
 | `python -m rawrx3 emit file.rawr` | show the generated C++ |
 | `python -m rawrx3 check file.rawr` | type check only |
 | `python -m rawrx3 uwufy plain.rawr -o out.rawr` | rewrite plain names and keywords into uwu ones |
-| `python -m rawrx3 nya file.rawr -o file.rawr` | put the cat sounds where they belong |
+| `python -m rawrx3 fix file.rawr` | beg the compiler to fix names, pweases and cat sounds |
 
 Pick a compiler with `--cxx` or the `CXX` environment variable.
 
@@ -104,7 +104,7 @@ prime from 11) must be followed by `Nya!`, `Meow`, `Purr` or `Mrrp`. Which one i
 fixed by the number. You don't have to count:
 
 ```sh
-uv run rawrx3 nya file.rawr -o file.rawr   # place the sounds
+uv run rawrx3 fix file.rawr                 # beg it to fix your file
 ```
 
 A stutter like `r-retuwn` is accepted and means the same as `retuwn`.
@@ -294,3 +294,26 @@ uv run tests/run_tests.py    # .rawr snapshot tests only
 made with `:3`
 
 </div>
+
+## The house rules
+
+- **Politeness**: the 6th, 13th, 19th, 26th, ... statement of every `{ }` block must start with `pwease`.
+- **Imports**: `impowt n-nya.math~ as m :3`, `fwom n-nya.gc~ impowt gc_live :3`, `import r-root.module~ as x :3`.
+  `range` lives in `nya.itewators`, `read_line`/`read_line_raw` in `nya.sys`, `gc_live` in `nya.gc`.
+  `nya.prelude` is impowted by itself.
+- **Directives**: `pwease incwude "file.rawr"` (or `"file.hpp"`, pasted into the C++) and `pwease "FUCK OFF"`.
+- **`pwivate`** in front of a top-level item keeps it inside its file.
+- **File names** must be uwu: `my_pwogwam.rawr`, not `my_program.rawr`.
+- **Quotes** need a `{}` only when the text starts with a letter. Stutter strings must start with one.
+- **No cursing** in comments.
+- A program's own output is plain. Set `FORCE_COLOR=1` for colors.
+
+| command | what it does |
+|---|---|
+| `rawrx3 fix file.rawr` | beg, then it fixes names, pweases and cat sounds |
+| `rawrx3 pet` | keep the compiler company |
+| `rawrx3 ... --fuck_off` | `;` instead of `:3`, no uwu/sounds/pwease, no `check`, no help, one angry pet. It remembers. |
+| `rawrx3 forgive` | beg to undo that |
+
+The compiler keeps its state in `~/.config/rawrx3/` (`config.toml` has the highlight `theme`).
+Meddling with `.compiler_status.toml` stops it from running until you delete the whole folder.

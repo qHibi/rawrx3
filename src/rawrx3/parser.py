@@ -6,13 +6,19 @@ from .lexer import lex
 class Module:
     """One source file, and how names written in it resolve."""
 
-    def __init__(self, source, path=None, prefix="", level=2):
+    def __init__(self, source, path=None, prefix="", level=2, rude=False, trusted=False, problems=None):
         self.source, self.path = source, path
+        self.rude, self.trusted = rude, trusted
+        self.problems = [] if problems is None else problems
+        self.private, self.natives = set(), {}
+        self.includes = []    # [(path, pos)]
+        self.cpp_includes = []
+        self.impolite = []    # positions where a pwease is missing
         self.level = level
         self.prefix = prefix  # "" for the main file, "shapes." for imports
         self.imports = {}     # alias -> Module
         self.fwom = {}        # local name -> canonical name
-        self.requests = []    # [(dotted path, alias, names or None, pos)]
+        self.requests = []    # [(dotted path, alias, [(name, local name)] or None, pos)]
         self.top_names = set()
         self.items = []
 
@@ -40,7 +46,11 @@ class Parser:
     def __init__(self, module):
         Node.current = self.module = module
         self.aliases = set()
-        self.toks = lex(module.source, module.level)
+        first = len(module.problems)
+        self.toks = lex(module.source, module.level, rude=module.rude, trusted=module.trusted,
+                        problems=module.problems)
+        for problem in module.problems[first:]:
+            problem.module = module
         self.i = 0
         self.no_struct = False  # True while parsing `if x {` style headers
 
@@ -81,29 +91,95 @@ class Parser:
             name += "." + self.name()
         return name
 
+    def path(self):
+        """A module path: n-nya.math~ or nya.math"""
+        if self.tok.kind == "str":
+            return self.next().value
+        path = [self.name()]
+        while self.eat("."):
+            path.append(self.name())
+        return ".".join(path)
+
+    def imported(self):
+        name = self.name()
+        return name, self.name() if self.eat("as") else name
+
+    def directive(self):
+        """pwease incwude "file" or pwease "DIRECTIVE". Returns True if there was one."""
+        if not self.is_("pwease"):
+            return False
+        after = self.toks[self.i + 1:self.i + 3]
+        pos = self.tok.pos
+        if after[0].kind == "str":
+            self.next()
+            word = self.next().value
+            if word != "FUCK OFF":
+                self.report(f"unknown diwective '{word}'", pos)
+        elif after[0].value in ("incwude", "include") and after[1].kind == "str":
+            self.next()
+            self.next()
+            self.module.includes.append((self.next().value, pos))
+        else:
+            return False
+        self.eat(":3")
+        return True
+
     def imports(self):
-        while self.is_("impowt") or self.is_("fwom"):
+        while True:
+            if self.directive():
+                continue
+            if not (self.is_("impowt") or self.is_("fwom")):
+                return
             pos, word = self.tok.pos, self.next().value
-            path = [self.name()]
-            while self.eat("."):
-                path.append(self.name())
-            alias, names = path[-1], None
+            path = self.path()
+            alias, names = path.split(".")[-1], None
+            if self.eat("as"):
+                alias = self.name()
+                if word == "fwom":
+                    self.aliases.add(alias)
             if word == "fwom":
                 self.expect("impowt")
-                names = [self.name()]
+                names = [self.imported()]
                 while self.eat(","):
-                    names.append(self.name())
+                    names.append(self.imported())
+                if alias in self.aliases:
+                    self.module.requests.append((path, alias, None, pos))
             else:
-                if self.eat("as"):
-                    alias = self.name()
                 self.aliases.add(alias)
             self.end()
-            self.module.requests.append((".".join(path), alias, names, pos))
+            self.module.requests.append((path, alias, names, pos))
+
+    def report(self, msg, pos, fix=None, soft=True):
+        self.module.problems.append(RawrError(msg, pos, self.module, fix, soft))
 
     def end(self):
         if not self.eat(":3"):
             prev = self.toks[self.i - 1]
-            raise RawrError("missing ':3' at the end of this statement", prev.pos)
+            mark = ";" if self.module.rude else ":3"
+            length = len(str(prev.value)) if prev.kind in ("ident", "kw", "op", "int") else 0
+            column = prev.pos[1] + length
+            fix = (column, column, f" {mark}") if length else None
+            self.report(f"missing '{mark}' at the end of this statement", prev.pos, fix, soft=False)
+
+    def recover(self, error):
+        """Skip the rest of a broken statement."""
+        error.module = self.module
+        self.module.problems.append(error)
+        depth = 0
+        while self.tok.kind != "eof":
+            if self.is_("{"):
+                depth += 1
+            elif self.is_("}"):
+                if not depth:
+                    return
+                depth -= 1
+                if not depth:
+                    self.next()
+                    return
+            elif self.is_(":3") and not depth:
+                self.next()
+                return
+            self.next()
 
     def comma_list(self, close, item):
         items = []
@@ -158,21 +234,42 @@ class Parser:
         items = []
         self.imports()
         while self.tok.kind != "eof":
-            if self.is_("impowt") or self.is_("fwom"):
-                self.fail("impowts go at the top of the file")
-            if self.is_("fn") and self.toks[self.i + 1].value != "(":
-                items.append(self.function())
-            elif self.is_("stwuct"):
-                items.append(self.struct())
-            elif self.is_("dyn") and [t.value for t in self.toks[self.i + 2:self.i + 3]] == ["{"]:
-                items.append(self.trait())
-            elif self.is_("impl"):
-                items.append(self.impl())
-            else:
-                items.append(self.statement())
-                continue
-            self.eat(":3")
+            start = self.i
+            try:
+                if self.directive():
+                    continue
+                if self.is_("impowt") or self.is_("fwom"):
+                    self.fail("impowts go at the top of the file")
+                private = bool(self.eat("pwivate"))
+                item = self.item()
+                if private:
+                    name = getattr(item, "name", None) or getattr(getattr(item, "target", None), "name", None)
+                    if item.kind in ("Fn", "Struct", "Trait", "Declare", "Assign") and name:
+                        self.module.private.add(name)
+                    else:
+                        self.report("only functions, stwucts, dyns and vawiables can be pwivate", item.pos)
+                items.append(item)
+            except RawrError as e:
+                self.recover(e)
+                if self.i == start or self.is_("}"):
+                    self.next()
         return items
+
+    def item(self):
+        if self.is_("pwease") and self.toks[self.i + 1].value in ("fn", "stwuct", "dyn", "impl"):
+            self.next()
+        if self.is_("fn") and self.toks[self.i + 1].value != "(":
+            item = self.function()
+        elif self.is_("stwuct"):
+            item = self.struct()
+        elif self.is_("dyn") and [t.value for t in self.toks[self.i + 2:self.i + 3]] == ["{"]:
+            item = self.trait()
+        elif self.is_("impl"):
+            item = self.impl()
+        else:
+            return self.statement()
+        self.eat(":3")
+        return item
 
     def signature(self):
         pos = self.expect("fn").pos
@@ -239,11 +336,23 @@ class Parser:
     def block(self):
         self.expect("{")
         old, self.no_struct = self.no_struct, False
-        stmts = []
+        stmts, count = [], 0
         while not self.eat("}"):
             if self.tok.kind == "eof":
                 self.fail("missing '}'")
-            stmts.append(self.statement())
+            count += 1
+            pos, start = self.tok.pos, self.i
+            if count % 13 in (6, 0) and not self.is_("pwease") \
+                    and not (self.module.rude or self.module.trusted):
+                self.module.impolite.append(pos)
+                self.report(f"statement #{count} of this block has to ask nicely, "
+                            "stawt it with 'pwease'", pos, (pos[1], pos[1], "pwease "))
+            try:
+                stmts.append(self.statement())
+            except RawrError as e:
+                self.recover(e)
+                if self.i == start:
+                    self.next()
         self.no_struct = old
         return stmts
 
@@ -254,6 +363,7 @@ class Parser:
         return expr
 
     def statement(self):
+        self.eat("pwease")
         t = self.tok
         pos = t.pos
         if t.kind == "kw" and (t.value in ("stwuct", "impl", "impowt", "fwom") or (
@@ -487,3 +597,5 @@ def parse(module):
     except RawrError as e:
         e.module = module
         raise
+    except IndexError:
+        raise RawrError("the file ends in the middle of something", module=module) from None

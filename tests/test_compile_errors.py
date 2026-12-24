@@ -74,13 +74,13 @@ def test_errors(source, part):
 
 
 def test_error_position_and_caret():
-    source = "x = 1 :3\n  y = color :3"
+    source = "x = 1 :3\n  y = colow :3"
     with pytest.raises(RawrError) as caught:
         compile_source(source)
     assert caught.value.pos == (2, 7)
     rendered = caught.value.render(source, "a.rawr")
     assert rendered.splitlines()[0].startswith("a.rawr:2:7: ")
-    assert rendered.splitlines()[-2] == "        ^"
+    assert "          ^" in rendered.splitlines()
 
 
 @pytest.mark.parametrize("source", [

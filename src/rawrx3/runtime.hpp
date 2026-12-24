@@ -25,7 +25,8 @@
 namespace rawr {
 
 // ---------------------------------------------------------------- colors
-// On for terminals. FORCE_COLOR=1 turns them on anywhere, NO_COLOR=1 turns them off.
+// Panics are colored on terminals. A program's own stdout stays plain unless
+// FORCE_COLOR=1 asks for it. NO_COLOR=1 turns everything off.
 inline bool colors(int fd) {
     const char* no = std::getenv("NO_COLOR");
     if (no && *no) return false;
@@ -44,7 +45,7 @@ inline bool colors(int fd) {
     return forced || tty;
 }
 inline std::string paint(const std::string& s, const char* code) {
-    static const bool on = colors(1);
+    static const bool on = std::getenv("FORCE_COLOR") != nullptr && colors(1);
     return on ? std::string("\033[") + code + "m" + s + "\033[0m" : s;
 }
 

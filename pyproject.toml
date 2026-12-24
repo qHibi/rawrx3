@@ -7,7 +7,7 @@ authors = [
     { name = "qHibi", email = "anoto.hibi@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = ["rich>=13"]
+dependencies = ["rich>=13", "catppuccin[pygments]>=2"]
 
 [dependency-groups]
 dev = ["pytest>=8"]

@@ -19,8 +19,8 @@ PROGRAMS = {
     "if_chain": ('x = 2 :3\nif x == 1 { pwint(o-one~) :3 } ewif x == 2 { pwint(t-two~) :3 } ewse { pwint(m-many~) :3 }',
                  "two\n"),
     "while_break": ("i = 0 :3\nwhiwe Twue { i = i plus 1 :3\nif i == 3 { bweak :3 } }\npwint(i) :3", "3\n"),
-    "continyue": ("for i in range(6) { if i moduwo 2 == 0 { continyue :3 }\npwint(i) :3 }", "1\n3\n5\n"),
-    "range_step": ("for i in range(5, 0, minyus 2) { pwint(i) :3 }", "5\n3\n1\n"),
+    "continyue": ("fwom n-nya.itewators~ impowt range :3\nfor i in range(6) { if i moduwo 2 == 0 { continyue :3 }\npwint(i) :3 }", "1\n3\n5\n"),
+    "range_step": ("fwom n-nya.itewators~ impowt range :3\nfor i in range(5, 0, minyus 2) { pwint(i) :3 }", "5\n3\n1\n"),
     "function": ("fn doubwe(x: i32) -> i32 { retuwn x muwtiply 2 :3 }\npwint(doubwe(21)) :3", "42\n"),
     "recursion": ("fn fib(n: i32) -> i32 { if n < 2 { retuwn n :3 }\n"
                   "retuwn fib(n minyus 1) plus fib(n minyus 2) :3 }\npwint(fib(15)) :3", "610\n"),
@@ -52,7 +52,7 @@ PROGRAMS = {
     "weak": ("stwuct NYode { v: i32 }\nfn f() { a = NYode { v: 1 } :3\nw: Weak<NYode> = weak(a) :3\n"
              "pwint(w, (w.upgwade) *purrs*) :3 }\nf() :3", "Weak(awive) Some(NYode { v: 1 })\n"),
     "uwu_builtin": ('pwint(uwu(h-hello you~)) :3', "hewwo chu\n"),
-    "str_builtin": ('pwint(str(42) plus !-!~) :3', "42!\n"),
+    "str_builtin": ('pwint(str(42) plus "!") :3', "42!\n"),
     "unicode_len": ('pwint(len(h-héllo~)) :3', "5\n"),
     "stuttered_source": ('x = 1 :3\np-pwint(x) :3', "1\n"),
 }
@@ -75,7 +75,7 @@ def test_program(run, source, expected):
     ("x: i32? = NYone :3\n(x.unwrap) *purrs* :3", "unwrap faiwed on NYone"),
     ("x = 300 :3\ny = x as u8 :3", "does not fit"),
     ('assewt 1 == 2, n-nope~ :3', "nope"),
-    ("for i in range(0, 5, 0) { }", "range step is zewo"),
+    ("fwom n-nya.itewators~ impowt range :3\nfor i in range(0, 5, 0) { }", "range step is zewo"),
 ])
 def test_panics(run, source, message):
     result = run(source)
@@ -84,7 +84,7 @@ def test_panics(run, source, message):
 
 
 def test_read_line_uwufies_input_and_raw_does_not(run):
-    result = run("pwint(read_line()) :3\npwint(read_line_raw()) :3", stdin="Hello World\nHello World\n")
+    result = run("fwom n-nya.sys~ impowt read_line, read_line_raw :3\npwint(read_line()) :3\npwint(read_line_raw()) :3", stdin="Hello World\nHello World\n")
     assert result.stdout == "Hewwo World\nHello World\n"
 
 

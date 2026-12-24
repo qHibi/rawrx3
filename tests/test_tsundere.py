@@ -12,9 +12,9 @@ from rawrx3.tsundere import CLOSERS, OPENERS, complain
     ("pwint(h-hello world~) :3", "hello world"),
     ("a = h-hello world~ :3\npwint(a) :3", "hello world"),
     ("pwint(H-Hello~) :3", "Hello"),
-    ("pwint(4-42 cats~) :3", "42 cats"),
-    ("pwint(,-, ~) :3", ", "),
-    ("pwint(len(~)) :3", "0"),
+    ('pwint("42 cats") :3', "42 cats"),
+    ('pwint(", ") :3', ", "),
+    ('pwint(len("")) :3', "0"),
     (r"pwint(a-a\~b~) :3", "a~b"),
     ("pwint(a-a~ plus b-b~) :3", "ab"),
     ("pwint([a-a~, b-b~]) :3", "[a, b]"),
@@ -44,8 +44,9 @@ def test_quotes_without_braces_make_it_angry(quote):
 
 
 @pytest.mark.parametrize("source, part", [
-    ('x = "" :3', "stutter it: ~"),
-    ('x = " hi" :3', "join a stutter string"),
+    ("x = ~ :3", "lonely ~"),
+    ("x = 4-42 cats~ :3", "looks so dumb"),
+    ('x = - hi~ :3', "looks so dumb"),
     ('x = "{}" :3', "holds nyothing"),
     ('x = "{y" :3', "nyever closed"),
     ('x = "y}" :3', "on its own"),
@@ -58,7 +59,7 @@ def test_string_complaints(source, part):
     assert part in compile_error(source)
 
 
-@pytest.mark.parametrize("text", ["hello", "a~b", "1\n2", "x", ""])
+@pytest.mark.parametrize("text", ["hello", "a~b", "x\n2", "x"])
 def test_the_suggested_stutter_reads_back(text):
     assert lex(stutter_form(text))[0].value == text
 

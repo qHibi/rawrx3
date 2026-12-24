@@ -8,6 +8,7 @@ KEYWORDS = {
     "or", "pass", "retuwn", "whiwe", "stwuct", "dyn", "impl", "impowt", "fwom",
     # word operators
     "plus", "minyus", "muwtiply", "divide", "moduwo",
+    "pwease", "pwivate",
 }
 BUILTINS = {"pwint", "str", "len", "panic", "Some", "Ok", "Err", "read_line",
             "read_line_raw", "uwu", "gc_live", "range", "weak"}
@@ -15,7 +16,7 @@ BUILTINS = {"pwint", "str", "len", "panic", "Some", "Ok", "Err", "read_line",
 # h-hello world~  is the string "hello world"
 STUTTER_STRING = re.compile(r"""(?i:(?P<lead>[^\s"'~\\{}()\[\]])-(?=(?P=lead)))(?:\\.|[^~\\\n])*~""")
 STUTTERED_WORD = re.compile(r"(?i:(?P<lead>[a-z])-(?=(?P=lead)))(?P<word>[A-Za-z_]\w*)")
-STATEMENT_START = (None, ":3", "{", "}", "=>")
+STATEMENT_START = (None, ":3", "{", "}", "=>", "pwease", "pwivate")
 
 
 def stutter_string_at(source, i, previous):

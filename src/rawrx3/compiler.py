@@ -7,8 +7,8 @@ always left to right (C++ alone does not promise that).
 """
 import os
 
-from .errors import RawrError
-from .modules import load
+from .errors import LIMIT as ERROR_LIMIT, RawrError, bundle
+from .modules import PRELUDE, RUDE_DIRECTIVE, load, std_exports
 from .parser import Node
 from .words import BUILTINS
 from .types import (ANY, BOOW, F64, I32, INT_RE, NULL, STW, VOID, Type, comparable,
@@ -30,6 +30,8 @@ def canon(node, name):
     mod = node.mod
     if "." in name:
         alias, rest = name.split(".", 1)
+        if rest in mod.imports[alias].private:
+            err(f"'{rest}' is pwivate to '{alias}', hands off!", node)
         return mod.imports[alias].prefix + rest
     return mod.fwom.get(name, mod.prefix + name)
 
@@ -82,6 +84,10 @@ def cstring(text):
     return f'std::string("{out}", {len(data)})'
 
 
+class Cascade(Exception):
+    """A mistake caused by an earlier one; saying it again helps nobody."""
+
+
 class Struct:
     def __init__(self, t, cname, decl):
         self.type, self.cname, self.decl = t, cname, decl
@@ -107,6 +113,7 @@ class Compiler:
     def __init__(self, modules, level=2):
         self.level = level
         self.modules = modules
+        self.problems, self.poisoned = [], set()
         self.fns, self.structs, self.traits, self.impls = {}, {}, {}, {}
         self.counter = 0
         self.globals = {}
@@ -461,7 +468,40 @@ class Compiler:
         key = canon(node, name)
         if key in self.globals:
             return self.globals[key], True
-        err(f"unknown vawiable '{name}'", node)
+        if name in self.poisoned:
+            raise Cascade
+        err(f"unknown vawiable '{name}'{self.hint(name, node)}", node)
+
+    def hint(self, name, node):
+        module = std_exports().get(name)
+        if not module or node.mod.trusted:
+            return ""
+        return f" (impowt it: fwom n-{module}~ impowt {name} :3)"
+
+    def builtin_name(self, func):
+        """The built-in that `func` means here, or None."""
+        mod, name = func.mod, func.name
+        if "." in name:
+            alias, rest = name.split(".", 1)
+            return mod.imports[alias].natives.get(rest)
+        if name in PRELUDE or (mod.trusted and name in BUILTINS):
+            return name
+        if name in mod.natives:
+            return mod.natives[name]
+        if name in BUILTINS:
+            err(f"'{name}' is nyot impowted{self.hint(name, func)}", func)
+        return None
+
+    def recoverably(self, work):
+        """Run `work`; on a mistake, remember it and carry on."""
+        try:
+            work()
+        except Cascade:
+            pass
+        except RawrError as e:
+            self.problems.append(e)
+            if len(self.problems) >= ERROR_LIMIT:
+                raise bundle(self.problems) from None
 
     def exists(self, name, node):
         return any(name in s for s in self.ctx.scopes) or canon(node, name) in self.globals
@@ -513,9 +553,23 @@ class Compiler:
         """Each statement gets its own C++ scope, so temporaries drop their
         references right away. Variables it declares are hoisted out of it."""
         outer, self.hoisted = getattr(self, "hoisted", []), []
-        start = len(self.ctx.lines)
-        getattr(self, "s_" + s.kind)(s)
-        self.ctx.lines[start:] = self.hoisted + ["{"] + self.ctx.lines[start:] + ["}"]
+        ctx, start = self.ctx, len(self.ctx.lines)
+        depth, loops = len(ctx.scopes), ctx.loops
+
+        def work():
+            try:
+                getattr(self, "s_" + s.kind)(s)
+            except (RawrError, Cascade):
+                self.ctx, ctx.loops = ctx, loops
+                del ctx.scopes[depth:]
+                if s.kind == "Declare":
+                    self.poisoned.add(s.name)
+                elif s.kind == "Assign" and s.target.kind == "Name":
+                    self.poisoned.add(s.target.name)
+                raise
+
+        self.recoverably(work)
+        ctx.lines[start:] = self.hoisted + ["{"] + ctx.lines[start:] + ["}"]
         self.hoisted = outer
 
     def s_Declare(self, s):
@@ -641,7 +695,8 @@ class Compiler:
     def s_For(self, s):
         it = s.iter
         self.emit("{")
-        if it.kind == "Call" and it.func.kind == "Name" and it.func.name == "range":
+        if it.kind == "Call" and it.func.kind == "Name" and not self.exists(it.func.name, it.func) \
+                and self.builtin_name(it.func) == "range":
             if not 1 <= len(it.args) <= 3:
                 err("range takes 1 to 3 awguments", it)
             tnode = Node("Type", it.pos, name="T", args=[])
@@ -1169,14 +1224,16 @@ class Compiler:
             t, v = self.expr(func, None)
             return self.call_value(t, v, args, node)
         name = func.name
-        if name in BUILTINS:
-            return self.builtin(node, name, args, expected)
+        if not self.exists(name, func):
+            builtin = self.builtin_name(func)
+            if builtin:
+                return self.builtin(node, builtin, args, expected)
         if self.exists(name, func):
             t, v = self.expr(func, None)
             return self.call_value(t, v, args, node)
         key = canon(func, name)
         if key not in self.fns:
-            err(f"unknown function '{name}'", node)
+            err(f"unknown function '{name}'{self.hint(name, node)}", node)
         return self.call(self.fns[key], {}, f"f_{key}", ("f", key), args, node, expected)
 
     def color(self, t, v):
@@ -1392,7 +1449,7 @@ class Compiler:
             self.trait_sig(name)
         for name, fn in self.fns.items():
             if not self.generic_params(fn):
-                self.instantiate(fn, {}, f"f_{name}", ("f", name))
+                self.recoverably(lambda: self.instantiate(fn, {}, f"f_{name}", ("f", name)))
 
         # top level statements run first (impowted files befowe their impowters)
         top = Ctx({}, VOID, {}, top=True)
@@ -1422,12 +1479,16 @@ class Compiler:
                 if not self.generic_params(info.methods[name][0]):
                     self.method_sig(info, fn.name)
             else:
-                self.function_body(*self.jobs.pop(0))
+                job = self.jobs.pop(0)
+                self.recoverably(lambda: self.function_body(*job))
+        if self.problems:
+            raise bundle(self.problems)
         return self.assemble(top.lines)
 
     def assemble(self, main_lines):
         with open(os.path.join(os.path.dirname(__file__), "runtime.hpp"), encoding="utf-8") as f:
             out = [f.read()]
+        out += [text for m in self.modules for text in m.cpp_includes]
         structs = list(self.struct_insts.values())
         out += [f"struct {s.cname};" for s in structs]
         out += [f"struct I_{mangle(n)};" for n in self.traits]
@@ -1463,11 +1524,28 @@ class Compiler:
         return "\n".join(out) + "\n"
 
 
-def compile_source(source, path=None, level=2):
-    """rawrx3 source text -> C++ source text. Raises RawrError.
-    `path` is used to find impowts (default: the cuwwent directowy).
-    `level` is how silly strings get: 1 smol, 2 uwu, 3 sugoi."""
+def compile_source(source, path=None, level=2, rude=False):
+    """rawrx3 source text -> C++ source text. Raises RawrError, which carries
+    every mistake found. `path` is used to find impowts (default: the cuwwent
+    directowy). `level` is how silly strings get: 1 smol, 2 uwu, 3 sugoi.
+    `rude` turns the cute rules off (see pwease "FUCK OFF")."""
+    rude = rude or bool(RUDE_DIRECTIVE.search(source))
+    problems = []
     try:
-        return Compiler(load(source, path, level), level).compile()
+        modules = load(source, path, level, rude, problems)
+        if not all(p.soft for p in problems):
+            raise bundle(problems)
+        try:
+            compiler = Compiler(modules, level)
+            code = compiler.compile()
+        except RawrError as e:
+            raise bundle(problems + e.all()) from None
+        if problems:
+            raise bundle(problems)
+        return code
+    except RawrError as e:
+        if problems and e not in problems and not e.others:
+            raise bundle(problems + [e]) from None
+        raise
     except RecursionError:
         raise RawrError("pwogram is nested too deeply") from None
