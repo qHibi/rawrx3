@@ -1,0 +1,52 @@
+// pet_shop.rawr: exercises stwuct, dyn, and Wesuwt<T, E>
+
+dyn Speak {
+    fn speak(sewf) -> str :3
+}
+
+stwuct Cat {
+    nyame: str,
+    mood Nya!: i32
+}
+
+impl Cat {
+    fn new(nyame: str, mood: i32) -> Sewf {
+        retuwn Cat Mrrp { nyame: nyame, mood: mood } :3
+    }
+}
+
+impl Speak fow Cat {
+    fn speak(sewf) -> str {
+        retuwn "{sewf.nyame} says meow" :3
+    }
+}
+
+fn check_mood(pet: Cat) -> Resuwt Meow<i32, str> {
+    if pet.mood <= 0 {
+        retuwn Err(n-needs snacks first~) :3
+    }
+    retuwn Ok(pet.mood) :3
+}
+
+fn doubwe_mood(pet: Cat) -> Resuwt<i32, str Mrrp> {
+    base = check_mood(pet)? :3
+    retuwn Ok(base muwtiply 2) :3
+}
+
+fn main() {
+    mimi = Cat.new(M-Mimi~, 3) :3
+    gweeting: dyn Meow Speak = mimi :3
+    pwint((gweeting.speak) *purrs*) :3
+
+    match doubwe_mood(mimi) {
+        case Ok(vaw) => pwint(m-mood:~, vaw) :3
+        case Err(msg) => pwint(o-oops:~, msg) :3
+    }
+
+    gwumpy = Cat.new(M-Mochi~, 0) :3
+    match doubwe_mood(gwumpy Mrrp) {
+        case Ok(vaw) => pwint(m-mood:~, vaw) :3
+        case Err(msg) => pwint(o-oops:~, msg) :3
+    }
+}
+
