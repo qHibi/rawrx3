@@ -5,8 +5,13 @@ import subprocess
 import sys
 import tempfile
 
+from rich.syntax import Syntax
+from rich.text import Text
+
 from .compiler import compile_source
+from .console import fail, stderr, stdout
 from .errors import RawrError
+from .uwufy import preprocess
 
 
 def find_cxx(explicit=None):
@@ -18,18 +23,35 @@ def find_cxx(explicit=None):
     return None
 
 
-def build_binary(cpp_code, output, cxx):
+def build_binary(cpp_code, output, cxx, color=False):
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "out.cpp")
         with open(path, "w", encoding="utf-8") as f:
             f.write(cpp_code)
-        return subprocess.run([cxx, "-std=gnu++17", "-O2", path, "-o", output],
+        flags = ["-fdiagnostics-color=always"] if color else []
+        return subprocess.run([cxx, "-std=gnu++17", "-O2", *flags, path, "-o", output],
                               capture_output=True, text=True)
 
 
+def show(code, output, language):
+    """Write generated code to a file, or to stdout (highlighted on a terminal only,
+    so that redirected output stays valid code)."""
+    if output:
+        with open(output, "w", encoding="utf-8", newline="\n") as f:
+            f.write(code)
+        stdout().print(Text.assemble(("wrote ", "bold green"), (output, "bold cyan")))
+        return 0
+    console = stdout()
+    if console.is_terminal and not console.no_color:
+        console.print(Syntax(code, language, background_color="default", word_wrap=True))
+    else:
+        sys.stdout.write(code)
+    return 0
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="rawrx3", description="the rawrx3 compiwew :3")
-    ap.add_argument("command", choices=["build", "run", "emit", "check"])
+    ap = argparse.ArgumentParser(prog="rawrx3", description="the rawrx3 compilew :3")
+    ap.add_argument("command", choices=["build", "run", "emit", "check", "uwufy"])
     ap.add_argument("file")
     ap.add_argument("-o", "--output", help="output path")
     ap.add_argument("--cxx", help="C++ compiler (default: $CXX, g++, clang++)")
@@ -39,29 +61,24 @@ def main(argv=None):
         with open(args.file, encoding="utf-8-sig") as f:
             source = f.read()
     except (OSError, UnicodeDecodeError) as e:
-        print(f"uwu oh no: {e}", file=sys.stderr)
-        return 1
+        return fail(e)
+    if args.command == "uwufy":
+        return show(preprocess(source), args.output, "rust")
     try:
         code = compile_source(source, args.file)
     except RawrError as e:
-        print(e.render(source, args.file), file=sys.stderr)
+        stderr().print(e.rich(source, args.file))
         return 1
 
     if args.command == "check":
-        print("wooks good :3")
+        stdout().print(Text("looks good :3", "bold green"))
         return 0
     if args.command == "emit":
-        if args.output:
-            with open(args.output, "w", encoding="utf-8") as f:
-                f.write(code)
-        else:
-            sys.stdout.write(code)
-        return 0
+        return show(code, args.output, "cpp")
 
     cxx = find_cxx(args.cxx)
     if not cxx:
-        print("uwu oh no: no C++ compiler found (need g++ or clang++)", file=sys.stderr)
-        return 1
+        return fail("no C++ compiler found (need g++ or clang++)")
     with tempfile.TemporaryDirectory() as tmp:
         stem = os.path.splitext(os.path.basename(args.file))[0]
         if args.command == "run":
@@ -69,13 +86,13 @@ def main(argv=None):
         else:
             output = args.output or stem + (".exe" if os.name == "nt" else "")
         if os.path.abspath(output) == os.path.abspath(args.file):
-            print("uwu oh no: output would overwrite the source file", file=sys.stderr)
-            return 1
-        result = build_binary(code, output, cxx)
+            return fail("output would overwrite the source file")
+        result = build_binary(code, output, cxx, color=stderr().is_terminal)
         if result.returncode:
-            print("uwu oh no: the C++ compiler failed (this is a rawrx3 bug):\n" + result.stderr,
-                  file=sys.stderr)
+            fail("the C++ compiler failed (this is a rawrx3 bug):")
+            stderr().print(Text.from_ansi(result.stderr))
             return 1
         if args.command == "run":
             return subprocess.run([output]).returncode
+    stdout().print(Text.assemble(("built ", "bold green"), (output, "bold cyan")))
     return 0

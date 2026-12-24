@@ -27,7 +27,7 @@ The compiler is written in Python, turns `.rawr` files into C++17, and builds th
 
 ```rust
 // hewwo.rawr
-pwint("Hello World") :3     // Hewwo Wowwd
+pwint("Hello World") :3     // Hewwo Wowld
 pwint(u"Hello World") :3    // Hello World
 ```
 
@@ -39,8 +39,10 @@ pwint(u"Hello World") :3    // Hello World
 ```sh
 git clone https://github.com/qHibi/rawrx3
 cd rawrx3
-python -m rawrx3 run examples/tour.rawr
+uv run rawrx3 run examples/tour.rawr
 ```
+
+Needs [`rich`](https://github.com/Textualize/rich); `uv` installs it for you, or use `pip install .`.
 
 | Command | What it does |
 |---|---|
@@ -48,26 +50,39 @@ python -m rawrx3 run examples/tour.rawr
 | `python -m rawrx3 build file.rawr -o out` | build an executable |
 | `python -m rawrx3 emit file.rawr` | show the generated C++ |
 | `python -m rawrx3 check file.rawr` | type check only |
+| `python -m rawrx3 uwufy plain.rawr -o out.rawr` | rewrite plain names and keywords into uwu ones |
 
 Pick a compiler with `--cxx` or the `CXX` environment variable.
+
+### Colows
+
+Everything printed to a terminal is colored: compiler messages, panics, the test
+runner and `pwint` (by type: numbers yellow, strings pink, booleans green/red,
+`NYone` purple, containers cyan). Piped or redirected output stays plain. Set
+`FORCE_COLOR=1` if your debugger console shows gray, or `NO_COLOR=1` to turn
+colors off.
 
 ## The wuwes (>_<)
 
 > [!WARNING]
-> **No `l` or `r` in any name.** Variables, functions, types, fields and keywords must use `w`. The compiler suggests the fix. Strings and comments are exempt.
+> **Names must be uwu**, following [the ruleset](docs/uwufy.md): write `retuwn`
+> and `colow`, not `return` and `color`. The compiler suggests the fix. Words the
+> rules leave alone (`flow`, `list`, `range`) stay as they are. Comments are exempt.
 
 **Statements end with `:3`** (optional after a `}`). Newlines don't matter.
 Because `:3` is one token, write map entries with a space: `{k: 3}`.
 
-**Strings are uwufied**: `"really"` is `weawwy`. Use `u"really"` to keep it.
-Escapes like `\n` and `\r` are not affected. `wead_wine()` uwufies input too;
-`wead_wine_waw()` does not.
+**Strings are uwufied** with the same rules: `"really"` is `reawwy`. Use `u"really"`
+to keep it. Escapes like `\n` and `\r` are not affected. `read_line()` uwufies
+input too; `read_line_raw()` does not.
 
-**Operators** are words: `pwus`, `minus`, `muwtipwy`, `divide`, `moduwo`.
-Also `and`, `ow`, `not`, `in`, `is`, `as`, and `== != < > <= >=`.
+**Operators** are words: `plus`, `minyus`, `muwtiply`, `divide`, `moduwo`.
+Also `and`, `ow`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
 
-**Keywords**: `fn stwuct dyn impw if ewif ewse whiwe fow in match case wetuwn
-bweak continue pass gwobaw assewt impowt fwom as Twue Fawse None`
+**Keywords**: `fn stwuct dyn impl if ewif ewse whiwe fow in match case retuwn
+bweak continyue pass globaw assewt impowt fwom as Twue Fawse NYone`
+
+A stutter like `r-retuwn` is accepted and means the same as `retuwn`.
 
 ## Types x3
 
@@ -75,12 +90,12 @@ bweak continue pass gwobaw assewt impowt fwom as Twue Fawse None`
 |---|---|
 | `i8` `i16` `i32` `i64` `i128`, `u8` … `u128` | integers; overflow panics |
 | `f32` `f64` | floats |
-| `boow`, `stw` | booleans, strings |
-| `T?` | `T` or `None`; `Some(x)` wraps |
+| `boow`, `str` | booleans, strings |
+| `T?` | `T` or `NYone`; `Some(x)` wraps |
 | `[T; N]` | array, size part of the type |
-| `Wist<T>` | list, size chosen at runtime, then fixed |
+| `List<T>` | list, size chosen at runtime, then fixed |
 | `HashMap<K, V>` | keys fixed at creation, values can change |
-| `Wesuwt<T, E>` | `Ok(x)` or `Eww(e)` |
+| `Resuwt<T, E>` | `Ok(x)` or `Err(e)` |
 | `Any` | holds anything; get it back with `as`, `is` or `match` |
 | `auto` | infer it (also makes a parameter generic) |
 | `dyn Name` | any stwuct implementing that dyn |
@@ -97,12 +112,12 @@ There are no implicit number conversions; use `as` (checked at runtime).
 x = 1 :3                 // infewwed (i32)
 y: u64 = 10 :3
 z: auto = "hi" :3
-hits: i32 = 0 :3         // top level variables are gwobaws
+hits: i32 = 0 :3         // top level variables are globaws
 
 fn bump(by: i32) -> i32 {
-    gwobaw hits :3       // needed to change a gwobaw
-    hits = hits pwus by :3
-    wetuwn hits :3
+    globaw hits :3       // needed to change a globaw
+    hits = hits plus by :3
+    retuwn hits :3
 }
 ```
 
@@ -112,8 +127,8 @@ Top level statements run first, then `main()` if you defined one.
 
 ```rust
 if x > 0 { } ewif x == 0 { } ewse { }
-whiwe x < 10 { x = x pwus 1 :3 }
-fow i in wange(0, 10) { }        // or wange(end), wange(a, b, step)
+whiwe x < 10 { x = x plus 1 :3 }
+fow i in range(0, 10) { }        // or range(end), range(a, b, step)
 fow item in [1, 2, 3] { }        // awways, wists, HashMap keys
 
 match vawue {
@@ -122,22 +137,22 @@ match vawue {
 }
 ```
 
-Patterns: literals, `_`, `None`, `Some(x)`, `Ok(x)`, `Eww(e)`, `x: Type`
+Patterns: literals, `_`, `NYone`, `Some(x)`, `Ok(x)`, `Err(e)`, `x: Type`
 (for `Any` and `dyn`). A match must cover every case.
 
 ### Cwasses (:33)
 
 ```rust
-dyn Speak { fn speak(sewf) -> stw :3 }
+dyn Speak { fn speak(sewf) -> str :3 }
 
-stwuct Cat { name: stw }
+stwuct Cat { nyame: str }
 
-impw Cat {
-    fn new(name: stw) -> Sewf { wetuwn Cat { name: name } :3 }
+impl Cat {
+    fn new(nyame: str) -> Sewf { retuwn Cat { nyame: nyame } :3 }
 }
 
-impw Speak fow Cat {
-    fn speak(sewf) -> stw { wetuwn sewf.name pwus " says meow" :3 }
+impl Speak fow Cat {
+    fn speak(sewf) -> str { retuwn sewf.nyame plus " says meow" :3 }
 }
 
 pet: dyn Speak = Cat.new("Mimi") :3
@@ -147,17 +162,17 @@ pet: dyn Speak = Cat.new("Mimi") :3
 
 ```rust
 stwuct Box<T> { v: T }
-impw<T> Box<T> { fn get(sewf) -> T { wetuwn sewf.v :3 } }
-fn biggest<T>(a: T, b: T) -> T { if a > b { wetuwn a :3 } wetuwn b :3 }
+impl<T> Box<T> { fn get(sewf) -> T { retuwn sewf.v :3 } }
+fn biggest<T>(a: T, b: T) -> T { if a > b { retuwn a :3 } retuwn b :3 }
 
-fn safe_div(a: i32, b: i32) -> Wesuwt<i32, stw> {
-    if b == 0 { wetuwn Eww("divided by zero") :3 }
-    wetuwn Ok(a divide b) :3
+fn safe_div(a: i32, b: i32) -> Resuwt<i32, str> {
+    if b == 0 { retuwn Err("divided by zero") :3 }
+    retuwn Ok(a divide b) :3
 }
 
-fn twice(a: i32, b: i32) -> Wesuwt<i32, stw> {
-    q = safe_div(a, b)? :3       // ? passes the Eww up
-    wetuwn safe_div(q, b) :3
+fn twice(a: i32, b: i32) -> Resuwt<i32, str> {
+    q = safe_div(a, b)? :3       // ? passes the Err up
+    retuwn safe_div(q, b) :3
 }
 ```
 
@@ -165,11 +180,11 @@ Generics are monomorphized, so a generic body is type checked when it is used.
 
 ### Buiwt-ins (>.<)
 
-`pwint`, `stw`, `wen`, `uwu`, `panic`, `wead_wine`, `wead_wine_waw`, `wange`,
-`gc_wive` (number of live heap objects), `weak`.
+`pwint`, `str`, `len`, `uwu`, `panic`, `read_line`, `read_line_raw`, `range`,
+`gc_live` (number of live heap objects), `weak`.
 
-Methods: `.has(x)` (wists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
-`.unwwap()`, `.unwwap_ow(x)`, `.is_some()` (`T?`), `.is_ok()` (`Wesuwt`).
+Methods: `.has(x)` (lists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
+`.unwrap()`, `.unwrap_ow(x)`, `.is_some()` (`T?`), `.is_ok()` (`Resuwt`).
 
 ### Impowts (;-;)
 
@@ -177,7 +192,7 @@ Methods: `.has(x)` (wists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
 
 ```rust
 stwuct Box { w: i32 }
-fn doubwe(x: i32) -> i32 { wetuwn x muwtipwy 2 :3 }
+fn doubwe(x: i32) -> i32 { retuwn x muwtiply 2 :3 }
 ```
 
 another file in the same folder:
@@ -198,9 +213,9 @@ files that impowt it. Ciwcular impowts are an error. File names used in an
 ```rust
 fn make_countew() -> fn() -> i32 {
     count = 0 :3
-    wetuwn fn() {
-        count = count pwus 1 :3
-        wetuwn count :3
+    retuwn fn() {
+        count = count plus 1 :3
+        retuwn count :3
     } :3
 }
 next = make_countew() :3
@@ -215,19 +230,19 @@ be passed as values too.
 ### Weak pointews :D
 
 ```rust
-stwuct Node { pawent: Weak<Node>, kid: Node? }
+stwuct NYode { pawent: Weak<NYode>, kid: NYode? }
 
-mom = Node { pawent: None, kid: None } :3
-kid = Node { pawent: weak(mom), kid: None } :3
+mom = NYode { pawent: NYone, kid: NYone } :3
+kid = NYode { pawent: weak(mom), kid: NYone } :3
 mom.kid = kid :3             // no cycle: the back link is weak
 
-match kid.pawent.upgwade() {  // gives Node?, None once mom is gone
+match kid.pawent.upgwade() {  // gives NYode?, NYone once mom is gone
     case Some(p) => pwint("has a pawent") :3
-    case None => pwint("owphan") :3
+    case NYone => pwint("owphan") :3
 }
 ```
 
-`Weak<T>` works for stwucts, dyns, wists, awways and HashMaps.
+`Weak<T>` works for stwucts, dyns, lists, awways and HashMaps.
 
 ### Memowy xD
 
@@ -244,7 +259,8 @@ or generic bounds. Deep recursion can overflow the native stack.
 ### Tests (>_<)
 
 ```sh
-uv run tests/run_tests.py
+uv run pytest                # everything
+uv run tests/run_tests.py    # .rawr snapshot tests only
 ```
 ---
 

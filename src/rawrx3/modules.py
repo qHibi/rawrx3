@@ -24,13 +24,13 @@ def load(source, path=None):
             file = os.path.join(base, *dotted.split(".")) + ".rawr"
             real = os.path.realpath(file)
             if real in loading:
-                raise RawrError(f"ciwcuwaw impowt of '{dotted}'", pos, module)
+                raise RawrError(f"circulaw impowt of '{dotted}'", pos, module)
             if real not in loaded:
                 try:
                     with open(file, encoding="utf-8-sig") as f:
                         text = f.read()
                 except (OSError, UnicodeDecodeError):
-                    raise RawrError(f"can't impowt '{dotted}': unable to wead {file}", pos, module) from None
+                    raise RawrError(f"can't impowt '{dotted}': unable to read {file}", pos, module) from None
                 stem = prefix = dotted.split(".")[-1]
                 n = 1
                 while prefix in prefixes:
@@ -50,7 +50,7 @@ def load(source, path=None):
                         raise RawrError(f"'{dotted}' has no '{name}'", pos, module)
                     canonical = child.prefix + name
                     if name in module.top_names and name not in module.fwom:
-                        # assigning to an imported gwobaw is fine, redefining is not
+                        # assigning to an imported globaw is fine, redefining is not
                         if any(i.kind in ("Fn", "Struct", "Trait", "Declare") and i.name == name
                                for i in module.items):
                             raise RawrError(f"'{name}' is both impowted and defined", pos, module)

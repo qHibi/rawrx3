@@ -30,8 +30,8 @@ BINARY = [  # lowest precedence first
     ("ow",),
     ("and",),
     ("==", "!=", "<", ">", "<=", ">=", "in", "is"),
-    ("pwus", "minus"),
-    ("muwtipwy", "divide", "moduwo"),
+    ("plus", "minyus"),
+    ("muwtiply", "divide", "moduwo"),
 ]
 
 
@@ -137,7 +137,7 @@ class Parser:
             node = Node("Type", pos, name="[]", args=[elem], size=size)
         elif self.eat("dyn"):
             node = Node("Type", pos, name="dyn", args=[], trait=self.qualified())
-        elif self.eat("None"):
+        elif self.eat("NYone"):
             node = Node("Type", pos, name="None", args=[])
         else:
             name = self.qualified()
@@ -165,7 +165,7 @@ class Parser:
                 items.append(self.struct())
             elif self.is_("dyn") and [t.value for t in self.toks[self.i + 2:self.i + 3]] == ["{"]:
                 items.append(self.trait())
-            elif self.is_("impw"):
+            elif self.is_("impl"):
                 items.append(self.impl())
             else:
                 items.append(self.statement())
@@ -222,7 +222,7 @@ class Parser:
         return Node("Trait", pos, name=name, methods=methods)
 
     def impl(self):
-        pos = self.expect("impw").pos
+        pos = self.expect("impl").pos
         tparams = self.type_params()
         target, trait = self.type_(), None
         if self.eat("fow"):
@@ -255,9 +255,9 @@ class Parser:
     def statement(self):
         t = self.tok
         pos = t.pos
-        if t.kind == "kw" and (t.value in ("stwuct", "impw", "impowt", "fwom") or (
+        if t.kind == "kw" and (t.value in ("stwuct", "impl", "impowt", "fwom") or (
                 t.value == "fn" and self.toks[self.i + 1].value != "(")):
-            self.fail(f"'{t.value}' is only allowed at the top level")
+            self.fail(f"'{t.value}' is only awwowed at the top level")
         if self.is_("{"):
             node = Node("Block", pos, body=self.block())
         elif self.eat("if"):
@@ -283,12 +283,12 @@ class Parser:
 
     def simple(self):
         pos = self.tok.pos
-        if self.eat("wetuwn"):
+        if self.eat("retuwn"):
             value = None if self.is_(":3") else self.expr()
             return Node("Return", pos, value=value)
-        if self.is_("bweak") or self.is_("continue") or self.is_("pass"):
+        if self.is_("bweak") or self.is_("continyue") or self.is_("pass"):
             return Node(self.next().value.title(), pos)
-        if self.eat("gwobaw"):
+        if self.eat("globaw"):
             names = [self.qualified()]
             while self.eat(","):
                 names.append(self.qualified())
@@ -325,13 +325,13 @@ class Parser:
 
     def pattern(self):
         pos = self.tok.pos
-        if self.eat("None"):
+        if self.eat("NYone"):
             return Node("PNone", pos)
         if self.tok.kind == "ident":
             name = self.name()
             if name == "_":
                 return Node("PWild", pos)
-            if name in ("Some", "Ok", "Eww"):
+            if name in ("Some", "Ok", "Err"):
                 self.expect("(")
                 bind = self.name()
                 self.expect(")")
@@ -344,14 +344,14 @@ class Parser:
     def expr(self, level=0):
         if level == len(BINARY):
             return self.cast()
-        if level == 2 and self.is_("not"):
+        if level == 2 and self.is_("nyot"):
             pos = self.next().pos
             return Node("Unary", pos, op="not", value=self.expr(level))
         left = self.expr(level + 1)
         while self.tok.kind in ("op", "kw", "ident") and self.tok.value in BINARY[level]:
             op = self.next()
             if op.value == "is":
-                negate = bool(self.eat("not"))
+                negate = bool(self.eat("nyot"))
                 left = Node("Is", op.pos, value=left, type=self.type_(), negate=negate)
             else:
                 left = Node("Binary", op.pos, op=op.value, left=left, right=self.expr(level + 1))
@@ -365,7 +365,7 @@ class Parser:
         return node
 
     def unary(self):
-        if self.is_("minus"):
+        if self.is_("minyus"):
             pos = self.next().pos
             return Node("Unary", pos, op="minus", value=self.unary())
         return self.postfix()
@@ -414,7 +414,7 @@ class Parser:
             return Node(t.kind.title(), pos, value=t.value)
         if self.is_("Twue") or self.is_("Fawse"):
             return Node("Bool", pos, value=self.next().value == "Twue")
-        if self.eat("None"):
+        if self.eat("NYone"):
             return Node("NoneLit", pos)
         if self.eat("fn"):
             return self.lambda_(pos)

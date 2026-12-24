@@ -2,13 +2,17 @@ import argparse
 import difflib
 import os
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 
+from rich.text import Text
+
 from rawrx3.cli import build_binary, find_cxx
 from rawrx3.compiler import compile_source
+from rawrx3.console import fail, stdout
 from rawrx3.errors import RawrError
+
+DIFF_STYLES = {"+++": "bold", "---": "bold", "@@": "cyan", "+": "green", "-": "red"}
 
 
 def find_project_root(start: Path) -> Path:
@@ -39,12 +43,15 @@ def run_rawr_file(rawr_path: Path, cxx: str) -> tuple[bool, str]:
                 "uwu oh no: the C++ compiler failed:\n" + build_result.stderr,
             )
 
+        # snapshots compare plain text, whatever the terminal wants
+        env = {k: v for k, v in os.environ.items() if k != "FORCE_COLOR"}
         run_result = subprocess.run(
             [output],
             capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
+            env={**env, "NO_COLOR": "1"},
         )
         if run_result.returncode != 0:
             detail = f"program exited with status {run_result.returncode}"
@@ -53,6 +60,18 @@ def run_rawr_file(rawr_path: Path, cxx: str) -> tuple[bool, str]:
             return False, detail
 
         return True, run_result.stdout
+
+
+def report(label: str, style: str, message: str) -> None:
+    stdout().print(Text.assemble((label, style), " ", message))
+
+
+def show_diff(expected: str, actual: str, fromfile: str, tofile: str) -> None:
+    for line in difflib.unified_diff(
+        expected.splitlines(), actual.splitlines(), fromfile, tofile, lineterm=""
+    ):
+        style = next((s for p, s in DIFF_STYLES.items() if line.startswith(p)), "dim")
+        stdout().print(Text(line, style))
 
 
 def main(argv=None) -> int:
@@ -71,18 +90,14 @@ def main(argv=None) -> int:
 
     cxx = find_cxx(args.cxx)
     if not cxx:
-        print(
-            "uwu oh no: no C++ compiler found (need g++ or clang++)",
-            file=sys.stderr,
-        )
-        return 1
+        return fail("no C++ compiler found (need g++ or clang++)")
 
     root = find_project_root(Path(__file__).resolve().parent)
     tests_dir = root / "tests"
     rawr_files = sorted(tests_dir.rglob("*.rawr"))
 
     if not rawr_files:
-        print(f"No *.rawr files found in {tests_dir}")
+        report("EMPTY", "bold yellow", f"no *.rawr files found in {tests_dir}")
         return 0
 
     passed = 0
@@ -90,49 +105,50 @@ def main(argv=None) -> int:
     updated = 0
 
     for rawr_path in rawr_files:
-        rel = rawr_path.relative_to(root)
+        rel = str(rawr_path.relative_to(root))
         stdout_path = rawr_path.with_name(f".{rawr_path.name}").with_suffix(".stdout")
+        stdout_rel = str(stdout_path.relative_to(root))
 
         ok, actual = run_rawr_file(rawr_path, cxx)
         if not ok:
             failed += 1
-            print(f"FAIL {rel}\n{actual}")
+            report("FAIL", "bold red", rel)
+            stdout().print(Text(actual, "yellow"))
             continue
 
         if args.overwrite:
             stdout_path.write_text(actual, encoding="utf-8", newline="\n")
             updated += 1
-            print(f"UPDATED {stdout_path.relative_to(root)}")
+            report("UPDATED", "bold blue", stdout_rel)
             continue
 
         if not stdout_path.is_file():
             failed += 1
-            print(
-                f"FAIL {rel}: missing {stdout_path.relative_to(root)} "
-                "(run with -overwrite to create it)"
-            )
+            report("FAIL", "bold red", f"{rel}: missing {stdout_rel} (run with -overwrite to create it)")
             continue
 
         expected = stdout_path.read_text(encoding="utf-8")
         if actual == expected:
             passed += 1
-            print(f"PASS {rel}")
+            report("PASS", "bold green", rel)
         else:
             failed += 1
-            diff = "".join(
-                difflib.unified_diff(
-                    expected.splitlines(keepends=True),
-                    actual.splitlines(keepends=True),
-                    fromfile=str(stdout_path.relative_to(root)),
-                    tofile=f"{rel} (actual stdout)",
-                )
-            )
-            print(f"FAIL {rel}\n{diff}")
+            report("FAIL", "bold red", rel)
+            show_diff(expected, actual, stdout_rel, f"{rel} (actual stdout)")
 
-    print(f"\nSummary: {passed} passed, {updated} updated, {failed} failed")
+    stdout().print(
+        Text.assemble(
+            "\n",
+            ("Summary: ", "bold"),
+            (f"{passed} passed", "bold green"),
+            ", ",
+            (f"{updated} updated", "bold blue"),
+            ", ",
+            (f"{failed} failed", "bold red" if failed else "magenta"),
+        )
+    )
     return 1 if failed else 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

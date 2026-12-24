@@ -3,7 +3,7 @@ from typing import NamedTuple
 
 
 class Type(NamedTuple):
-    name: str            # i32, f64, boow, stw, void, Any, null, opt, wist, arr, map, wesuwt, struct, dyn
+    name: str            # i32, f64, boow, str, void, Any, null, opt, list, arr, map, resuwt, struct, dyn
     args: tuple = ()
     extra: object = None  # array size, or struct / trait name
 
@@ -12,20 +12,20 @@ class Type(NamedTuple):
         if self.name == "opt":
             return f"{a[0]}?"
         if self.name == "fn":
-            ret = "" if a[-1] == "None" else f" -> {a[-1]}"
+            ret = "" if a[-1] == "NYone" else f" -> {a[-1]}"
             return f"fn({', '.join(a[:-1])}){ret}"
         if self.name == "arr":
             return f"[{a[0]}; {self.extra}]"
         if self.name in ("struct", "dyn"):
             base = self.extra if self.name == "struct" else f"dyn {self.extra}"
             return base + (f"<{', '.join(a)}>" if a else "")
-        shown = {"wist": "Wist", "map": "HashMap", "wesuwt": "Wesuwt", "weak": "Weak", "null": "None",
-                 "void": "None"}.get(self.name, self.name)
+        shown = {"list": "List", "map": "HashMap", "resuwt": "Resuwt", "weak": "Weak", "null": "NYone",
+                 "void": "NYone"}.get(self.name, self.name)
         return shown + (f"<{', '.join(a)}>" if a else "")
 
 
 INT_RE = re.compile(r"[ui](8|16|32|64|128)$")
-BOOW, STW, VOID, ANY, NULL = (Type(n) for n in ("boow", "stw", "void", "Any", "null"))
+BOOW, STW, VOID, ANY, NULL = (Type(n) for n in ("boow", "str", "void", "Any", "null"))
 I32, F64 = Type("i32"), Type("f64")
 
 
@@ -51,4 +51,4 @@ def int_range(t):
 def comparable(t):
     if t.name == "opt":
         return comparable(t.args[0])
-    return is_num(t) or t.name in ("boow", "stw", "struct", "dyn")
+    return is_num(t) or t.name in ("boow", "str", "struct", "dyn")

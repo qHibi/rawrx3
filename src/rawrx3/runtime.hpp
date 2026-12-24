@@ -11,12 +11,47 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <io.h>
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace rawr {
 
+// ---------------------------------------------------------------- colors
+// On for terminals. FORCE_COLOR=1 turns them on anywhere, NO_COLOR=1 turns them off.
+inline bool colors(int fd) {
+    const char* no = std::getenv("NO_COLOR");
+    if (no && *no) return false;
+    const char* force = std::getenv("FORCE_COLOR");
+    const bool forced = force && *force && std::string(force) != "0";
+#ifdef _WIN32
+    const bool tty = _isatty(fd) != 0;
+    if (tty || forced) {  // let the Windows console read ANSI codes
+        HANDLE h = GetStdHandle(fd == 2 ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE);
+        DWORD mode = 0;
+        if (GetConsoleMode(h, &mode)) SetConsoleMode(h, mode | 0x0004);
+    }
+#else
+    const bool tty = isatty(fd) != 0;
+#endif
+    return forced || tty;
+}
+inline std::string paint(const std::string& s, const char* code) {
+    static const bool on = colors(1);
+    return on ? std::string("\033[") + code + "m" + s + "\033[0m" : s;
+}
+
 [[noreturn]] inline void panic(const std::string& msg) {
     std::cout.flush();
-    std::fprintf(stderr, "panic >w< : %s\n", msg.c_str());
+    const bool on = colors(2);
+    std::fprintf(stderr, "%spanic >w< : %s%s\n", on ? "\033[1;91m" : "", msg.c_str(), on ? "\033[0m" : "");
     std::exit(101);
 }
 
@@ -60,7 +95,7 @@ struct Opt {
     T v{};
     static Opt some(T x) { Opt o; o.has = true; o.v = std::move(x); return o; }
     bool operator==(const Opt& o) const { return has == o.has && (!has || v == o.v); }
-    T get() const { if (!has) panic("unwwapped a None vawue"); return v; }
+    T get() const { if (!has) panic("unwrapped a NYone value"); return v; }
 };
 
 template <class T, class E>
@@ -102,14 +137,14 @@ template <class T> constexpr bool is_neg(T x) {
     if constexpr (T(-1) < T(0)) return x < T(0);
     else return false;
 }
-template <class T> T add(T a, T b) { T r; if (__builtin_add_overflow(a, b, &r)) panic("integew ovewfwow"); return r; }
-template <class T> T sub(T a, T b) { T r; if (__builtin_sub_overflow(a, b, &r)) panic("integew ovewfwow"); return r; }
-template <class T> T mul(T a, T b) { T r; if (__builtin_mul_overflow(a, b, &r)) panic("integew ovewfwow"); return r; }
+template <class T> T add(T a, T b) { T r; if (__builtin_add_overflow(a, b, &r)) panic("integew ovewflow"); return r; }
+template <class T> T sub(T a, T b) { T r; if (__builtin_sub_overflow(a, b, &r)) panic("integew ovewflow"); return r; }
+template <class T> T mul(T a, T b) { T r; if (__builtin_mul_overflow(a, b, &r)) panic("integew ovewflow"); return r; }
 template <class T> void check_div(T a, T b) {
     if (b == T(0)) panic("divided by zewo");
     if constexpr (T(-1) < T(0)) {
         T unused;
-        if (b == T(-1) && __builtin_sub_overflow(T(0), a, &unused)) panic("integew ovewfwow");
+        if (b == T(-1) && __builtin_sub_overflow(T(0), a, &unused)) panic("integew ovewflow");
     }
 }
 template <class T> T div(T a, T b) { check_div(a, b); return static_cast<T>(a / b); }
@@ -122,11 +157,11 @@ template <class D, class S> D cast(S s) {
         const bool sign = D(-1) < D(0);
         const long double top = std::ldexp(1.0L, int(sizeof(D) * 8) - (sign ? 1 : 0));
         const long double t = std::trunc(static_cast<long double>(s));
-        if (!(t >= (sign ? -top : 0.0L) && t < top)) panic("numbew does not fit in the tawget type");
+        if (!(t >= (sign ? -top : 0.0L) && t < top)) panic("nyumbew does not fit in the tawget type");
         return static_cast<D>(t);
     } else {
         D d = static_cast<D>(s);
-        if (static_cast<S>(d) != s || is_neg(d) != is_neg(s)) panic("numbew does not fit in the tawget type");
+        if (static_cast<S>(d) != s || is_neg(d) != is_neg(s)) panic("nyumbew does not fit in the tawget type");
         return d;
     }
 }
@@ -154,29 +189,159 @@ std::string str(T x) {
 template <class S> std::string str(const std::function<S>&) { return "<fn>"; }
 template <class T> std::string str(const Weak<T>& w) { return w.alive() ? "Weak(awive)" : "Weak(gone)"; }
 template <class T> std::string str(const Rc<T>& r) {
-    if (!r.p) return "None";
+    if (!r.p) return "NYone";
     if (show_depth() > 8) return "...";
     ++show_depth();
     std::string s = r.p->show();
     --show_depth();
     return s;
 }
-template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "None"; }
+template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "NYone"; }
 template <class T, class E> std::string str(const Res<T, E>& r) {
-    return r.is_ok ? "Ok(" + str(r.v) + ")" : "Eww(" + str(r.e) + ")";
+    return r.is_ok ? "Ok(" + str(r.v) + ")" : "Err(" + str(r.e) + ")";
 }
 
 // ---------------------------------------------------------------- strings
-inline long long wen(const std::string& s) {  // counts UTF-8 code points
+inline long long len(const std::string& s) {  // counts UTF-8 code points
     long long n = 0;
     for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n;
     return n;
 }
-inline std::string uwu(std::string s) {
-    for (char& c : s) { if (c == 'r' || c == 'l') c = 'w'; else if (c == 'R' || c == 'L') c = 'W'; }
-    return s;
+// A port of uwufy.py (the ruleset in docs/uwufy.md); tests compare the two.
+namespace uw {
+inline bool upper(char c) { return c >= 'A' && c <= 'Z'; }
+inline bool lower(char c) { return c >= 'a' && c <= 'z'; }
+inline bool alpha(char c) { return upper(c) || lower(c); }
+inline bool digit(char c) { return c >= '0' && c <= '9'; }
+inline bool start(char c) { return alpha(c) || c == '_'; }
+inline char low(char c) { return upper(c) ? char(c - 'A' + 'a') : c; }
+inline std::string low(std::string s) { for (char& c : s) c = low(c); return s; }
+inline bool in(char c, const char* set) { for (; *set; ++set) if (low(c) == *set) return true; return false; }
+inline bool vowel(char c) { return in(c, "aeiouy"); }
+inline char w_of(char c) { return upper(c) ? 'W' : 'w'; }
+
+inline std::string word(const std::string& s) {
+    const std::size_t n = s.size();
+    bool any_alpha = false, any_lower = false;
+    for (char c : s) { any_alpha |= alpha(c); any_lower |= lower(c); }
+    if (!any_alpha) return s;
+    const std::string key = low(s);
+
+    static const char* const table[][2] = {
+        {"you", "chu"}, {"your", "chur"}, {"the", "da"}, {"this", "dis"}, {"that", "dat"},
+        {"what", "wut"}, {"love", "wuv"}, {"please", "pwease"}, {"small", "smol"}, {"little", "wittwe"}};
+    for (const auto& row : table) {
+        if (key != row[0]) continue;
+        std::string out = row[1];
+        if (!any_lower) { for (char& c : out) c = char(c - 'a' + 'A'); return out; }
+        bool title = upper(s[0]);
+        for (std::size_t i = 1; i < n; ++i) title &= !upper(s[i]);
+        if (title) out[0] = char(out[0] - 'a' + 'A');
+        return out;
+    }
+    if (!any_lower && n <= 4 && key != "true" && key != "null" && key != "for") return s;
+
+    std::string out = s;
+    bool changed = false;
+    // doubled liquids between vowels
+    for (std::size_t i = 1; i + 2 < n;) {
+        char a = low(s[i]);
+        if (in(s[i - 1], "aeiou") && (a == 'l' || a == 'r') && low(s[i + 1]) == a && vowel(s[i + 2])) {
+            out[i] = w_of(s[i]);
+            out[i + 1] = w_of(s[i + 1]);
+            changed = true;
+            i += 2;
+        } else {
+            ++i;
+        }
+    }
+    // the rightmost liquid after a vowel (of each run of letters)
+    if (!changed) {
+        bool later = false;
+        for (std::size_t i = n; i-- > 1;) {
+            if (!alpha(s[i])) { later = false; continue; }
+            if (!in(s[i], "rl") || !vowel(s[i - 1])) continue;
+            if (i + 1 < n && (low(s[i + 1]) == low(s[i]) || low(s[i + 1]) == 'w')) continue;
+            if (!later) { out[i] = w_of(s[i]); changed = true; }
+            later = true;
+        }
+    }
+    // an r after a consonant
+    if (!changed) {
+        int liquids = 0;
+        for (char c : key) liquids += c == 'r' || c == 'l';
+        if (liquids <= 2) {
+            for (std::size_t i = 1; i + 1 < n; ++i) {
+                if (low(s[i]) == 'r' && in(s[i - 1], "bcdfghjkmnpqstvz") && vowel(s[i + 1])) {
+                    out[i] = w_of(s[i]);
+                    break;
+                }
+            }
+        }
+    }
+    // ny
+    std::string ny;
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        ny += out[i];
+        if (low(out[i]) == 'n' && !(i > 0 && in(out[i - 1], "nkg")) && i + 1 < out.size() && in(out[i + 1], "aou"))
+            ny += upper(out[i]) ? 'Y' : 'y';
+    }
+    return ny;
 }
-inline std::string wead_wine() { std::string s; std::getline(std::cin, s); return s; }
+
+// split camelCase; falls back to the whole segment when the pieces do not add up
+inline std::string segment(const std::string& s) {
+    std::vector<std::string> parts;
+    const std::size_t n = s.size();
+    std::size_t i = 0, used = 0;
+    while (i < n) {
+        std::size_t end = i, run = i;
+        while (run < n && upper(s[run])) ++run;
+        if (run > i && run == n) end = run;
+        else if (run - i >= 2 && lower(s[run])) end = run - 1;
+        if (end == i) {
+            std::size_t j = upper(s[i]) ? i + 1 : i;
+            std::size_t k = j;
+            while (k < n && lower(s[k])) ++k;
+            if (k > j) end = k;
+        }
+        if (end == i) while (end < n && digit(s[end])) ++end;
+        if (end == i) { ++i; continue; }
+        parts.push_back(s.substr(i, end - i));
+        used += end - i;
+        i = end;
+    }
+    if (used != n) return word(s);
+    std::string out;
+    for (const auto& part : parts) out += word(part);
+    return out;
+}
+
+inline std::string identifier(const std::string& s) {
+    std::string out;
+    std::size_t from = 0;
+    while (true) {
+        std::size_t at = s.find('_', from);
+        out += segment(s.substr(from, at == std::string::npos ? at : at - from));
+        if (at == std::string::npos) return out;
+        out += '_';
+        from = at + 1;
+    }
+}
+}  // namespace uw
+
+inline std::string uwu(const std::string& s) {
+    std::string out;
+    for (std::size_t i = 0; i < s.size();) {
+        if (!uw::start(s[i])) { out += s[i++]; continue; }
+        std::size_t end = i + 1;
+        while (end < s.size() && (uw::start(s[end]) || uw::digit(s[end]))) ++end;
+        out += uw::identifier(s.substr(i, end - i));
+        i = end;
+    }
+    return out;
+}
+inline std::string read_line() { std::string s; std::getline(std::cin, s); return s; }
 
 // ---------------------------------------------------------------- Any
 struct AnyBox : Obj { virtual std::string show() const = 0; };
@@ -194,13 +359,13 @@ template <class T> T any_get(const Any& a) {
 }
 
 // ---------------------------------------------------------------- fixed size containers
-template <class T, long long N = -1> struct List : Obj {  // Wist<T> (N = -1) and [T; N]
+template <class T, long long N = -1> struct List : Obj {  // List<T> (N = -1) and [T; N]
     std::vector<T> items;
     List() = default;
     explicit List(std::vector<T> v) : items(std::move(v)) {}
     template <class I> std::size_t at(I i) const {
         if (is_neg(i) || static_cast<unsigned __int128>(i) >= items.size())
-            panic("index " + str(i) + " is out of bounds (wen " + str(items.size()) + ")");
+            panic("index " + str(i) + " is out of bounds (len " + str(items.size()) + ")");
         return static_cast<std::size_t>(i);
     }
     bool has(const T& x) const { for (const auto& y : items) if (y == x) return true; return false; }
@@ -211,7 +376,7 @@ template <class T, long long N = -1> struct List : Obj {  // Wist<T> (N = -1) an
     }
 };
 template <class T, long long N = -1> Rc<List<T, N>> repeat(const T& v, long long n) {
-    if (n < 0) panic("negative wength");
+    if (n < 0) panic("negative length");
     return Rc<List<T, N>>(new List<T, N>(std::vector<T>(static_cast<std::size_t>(n), v)));
 }
 

@@ -1,28 +1,28 @@
-// impowts, cwosuwes and weak pointews :3
+// impowts, closuwes and weak pointews :3
 impowt shapes :3
 fwom shapes impowt Box, doubwe :3
 
 // ---- impowts
 b: Box = shapes.Box.new(2, 3) :3
 c = Box { w: 1, h: 1 } :3
-n: dyn shapes.Named = b :3
-pwint(b.awea(), c.awea(), doubwe(21), shapes.doubwe(1), shapes.made, n.name()) :3
+n: dyn shapes.NYamed = b :3
+pwint(b.awea(), c.awea(), doubwe(21), shapes.doubwe(1), shapes.made, n.nyame()) :3
 
-// ---- cwosuwes
+// ---- closuwes
 fn make_countew() -> fn() -> i32 {
     count = 0 :3
-    wetuwn fn() {
-        count = count pwus 1 :3
-        wetuwn count :3
+    retuwn fn() {
+        count = count plus 1 :3
+        retuwn count :3
     } :3
 }
 
-fn map<T, U>(xs: Wist<T>, f: fn(T) -> U) -> Wist<U> {
-    out: Wist<U?> = [None; wen(xs)] :3
-    fow i in wange(wen(xs)) { out[i] = f(xs[i]) :3 }
-    done: Wist<U> = [f(xs[0]); wen(xs)] :3
-    fow i in wange(wen(xs)) { done[i] = out[i].unwwap() :3 }
-    wetuwn done :3
+fn map<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U> {
+    out: List<U?> = [NYone; len(xs)] :3
+    fow i in range(len(xs)) { out[i] = f(xs[i]) :3 }
+    done: List<U> = [f(xs[0]); len(xs)] :3
+    fow i in range(len(xs)) { done[i] = out[i].unwrap() :3 }
+    retuwn done :3
 }
 
 fn demo() {
@@ -31,31 +31,31 @@ fn demo() {
     pwint(a(), a(), a(), twin()) :3
 
     offset = 100 :3
-    add = fn(x: i32) -> i32 { wetuwn x pwus offset :3 } :3
-    offset = 200 :3   // cwosuwes see wata changes
-    pwint(add(1), map([1, 2, 3], fn(x) { wetuwn x muwtipwy offset :3 })) :3
-    pwint(map([1, 2], doubwe), map([1, 2], fn(x) { wetuwn stw(x) pwus "!" :3 })) :3
+    add = fn(x: i32) -> i32 { retuwn x plus offset :3 } :3
+    offset = 200 :3   // closuwes see lata changes
+    pwint(add(1), map([1, 2, 3], fn(x) { retuwn x muwtiply offset :3 })) :3
+    pwint(map([1, 2], doubwe), map([1, 2], fn(x) { retuwn str(x) plus "!" :3 })) :3
 }
 demo() :3
 
-// ---- weak pointews: a pawent/kid tree without a cycle
-stwuct Node {
-    name: stw,
-    pawent: Weak<Node>,
-    kid: Node?,
+// ---- weak pointews: a pawent/kid twee without a cycle
+stwuct NYode {
+    nyame: str,
+    pawent: Weak<NYode>,
+    kid: NYode?,
 }
 
 fn twee() {
-    mom = Node { name: u"mom", pawent: None, kid: None } :3
-    kid = Node { name: u"kid", pawent: weak(mom), kid: None } :3
+    mom = NYode { nyame: u"mom", pawent: NYone, kid: NYone } :3
+    kid = NYode { nyame: u"kid", pawent: weak(mom), kid: NYone } :3
     mom.kid = kid :3
     match kid.pawent.upgwade() {
-        case Some(p) => pwint(u"pawent is", p.name) :3
-        case None => pwint(u"owphan") :3
+        case Some(p) => pwint(u"pawent is", p.nyame) :3
+        case NYone => pwint(u"owphan") :3
     }
-    pwint(kid, u"objects:", gc_wive()) :3
+    pwint(kid, u"objects:", gc_live()) :3
 }
 
-befowe = gc_wive() :3
+befowe = gc_live() :3
 twee() :3
-pwint(u"weaked:", gc_wive() minus befowe) :3
+pwint(u"weaked:", gc_live() minyus befowe) :3

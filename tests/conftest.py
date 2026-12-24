@@ -1,0 +1,43 @@
+import os
+import subprocess
+
+import pytest
+
+from rawrx3.cli import build_binary, find_cxx
+from rawrx3.compiler import compile_source
+from rawrx3.errors import RawrError
+
+
+@pytest.fixture(autouse=True)
+def plain_environment(monkeypatch):
+    """Colors are decided per test, not by whoever runs the suite."""
+    for name in ("FORCE_COLOR", "NO_COLOR", "TTY_COMPATIBLE", "COLUMNS"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(scope="session")
+def cxx():
+    found = find_cxx()
+    if not found:
+        pytest.skip("no C++ compiler")
+    return found
+
+
+@pytest.fixture
+def run(cxx, tmp_path):
+    """Compile and run rawrx3 source; returns the CompletedProcess."""
+    def go(source, stdin="", env=None, path=None):
+        binary = str(tmp_path / ("program.exe" if os.name == "nt" else "program"))
+        built = build_binary(compile_source(source, path), binary, cxx)
+        assert built.returncode == 0, built.stderr
+        clean = {k: v for k, v in os.environ.items() if k not in ("FORCE_COLOR", "NO_COLOR")}
+        return subprocess.run([binary], input=stdin, capture_output=True, text=True,
+                              encoding="utf-8", env={**clean, **(env or {})}, timeout=30)
+    return go
+
+
+def compile_error(source):
+    """The message of the error that compiling `source` raises."""
+    with pytest.raises(RawrError) as caught:
+        compile_source(source)
+    return caught.value.msg
