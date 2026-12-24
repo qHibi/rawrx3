@@ -1,35 +1,64 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+  <img alt="rawrx3 logo" src="assets/logo-light.png" width="180">
+</picture>
+
 # rawrx3
 
-A smol, statically typed, C-style programming language that is extremely uwu.
-The compiler is written in Python, turns `.rawr` files into C++17, and builds
-them with your C++ compiler.
+**A smol, statically typed, C-style programming language that is extremely uwu.**
 
-```
+![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Compiles to C++17](https://img.shields.io/badge/compiles_to-C%2B%2B17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![Files: .rawr](https://img.shields.io/badge/files-.rawr-ff69b4?style=for-the-badge)
+![Uwu: extremely](https://img.shields.io/badge/uwu-extremely-c77dff?style=for-the-badge)
+
+![Last commit](https://img.shields.io/github/last-commit/qHibi/rawrx3?style=flat-square&color=ff69b4)
+![Code size](https://img.shields.io/github/languages/code-size/qHibi/rawrx3?style=flat-square&color=c77dff)
+![Stars](https://img.shields.io/github/stars/qHibi/rawrx3?style=flat-square&color=ffb703)
+
+[Quick stawt](#-quick-stawt) • [The wuwes](#-the-wuwes) • [Types](#-types) • [Language touw](#-language-touw) • [Tests](#-tests)
+
+</div>
+
+---
+
+The compiler is written in Python, turns `.rawr` files into C++17, and builds them with your C++ compiler.
+
+```rust
 // hewwo.rawr
 pwint("Hello World") :3     // Hewwo Wowwd
 pwint(u"Hello World") :3    // Hello World
 ```
 
-## Usage
+## 🚀 Quick stawt
 
-Needs Python 3.8+ and **g++ or clang++** (MSVC is not supported; on Windows use MinGW-w64).
+> [!IMPORTANT]
+> Needs **Python 3.8+** and **g++ or clang++**. MSVC is not supported; on Windows use MinGW-w64.
 
 ```sh
-python -m rawrx3 run examples/tour.rawr        # compile and run
-python -m rawrx3 build examples/tour.rawr -o tour
-python -m rawrx3 emit examples/tour.rawr       # show the generated C++
-python -m rawrx3 check examples/tour.rawr      # type check only
+git clone https://github.com/qHibi/rawrx3
+cd rawrx3
+python -m rawrx3 run examples/tour.rawr
 ```
+
+| Command | What it does |
+|---|---|
+| `python -m rawrx3 run file.rawr` | compile and run |
+| `python -m rawrx3 build file.rawr -o out` | build an executable |
+| `python -m rawrx3 emit file.rawr` | show the generated C++ |
+| `python -m rawrx3 check file.rawr` | type check only |
 
 Pick a compiler with `--cxx` or the `CXX` environment variable.
 
-## The wuwes
+## 📜 The wuwes
+
+> [!WARNING]
+> **No `l` or `r` in any name.** Variables, functions, types, fields and keywords must use `w`. The compiler suggests the fix. Strings and comments are exempt.
 
 **Statements end with `:3`** (optional after a `}`). Newlines don't matter.
 Because `:3` is one token, write map entries with a space: `{k: 3}`.
-
-**No `l` or `r` in any name.** Variables, functions, types, fields and keywords
-must use `w`. The compiler suggests the fix. Strings and comments are exempt.
 
 **Strings are uwufied**: `"really"` is `weawwy`. Use `u"really"` to keep it.
 Escapes like `\n` and `\r` are not affected. `wead_wine()` uwufies input too;
@@ -41,7 +70,7 @@ Also `and`, `ow`, `not`, `in`, `is`, `as`, and `== != < > <= >=`.
 **Keywords**: `fn stwuct dyn impw if ewif ewse whiwe fow in match case wetuwn
 bweak continue pass gwobaw assewt impowt fwom as Twue Fawse None`
 
-## Types
+## 🧩 Types
 
 | Type | Meaning |
 |---|---|
@@ -61,9 +90,11 @@ bweak continue pass gwobaw assewt impowt fwom as Twue Fawse None`
 
 There are no implicit number conversions; use `as` (checked at runtime).
 
-## Variables and functions
+## 🗺️ Language touw
 
-```
+### 📦 Variables and functions
+
+```rust
 x = 1 :3                 // infewwed (i32)
 y: u64 = 10 :3
 z: auto = "hi" :3
@@ -78,9 +109,9 @@ fn bump(by: i32) -> i32 {
 
 Top level statements run first, then `main()` if you defined one.
 
-## Contwow fwow
+### 🔀 Contwow fwow
 
-```
+```rust
 if x > 0 { } ewif x == 0 { } ewse { }
 whiwe x < 10 { x = x pwus 1 :3 }
 fow i in wange(0, 10) { }        // or wange(end), wange(a, b, step)
@@ -95,9 +126,9 @@ match vawue {
 Patterns: literals, `_`, `None`, `Some(x)`, `Ok(x)`, `Eww(e)`, `x: Type`
 (for `Any` and `dyn`). A match must cover every case.
 
-## Cwasses
+### 🐱 Cwasses
 
-```
+```rust
 dyn Speak { fn speak(sewf) -> stw :3 }
 
 stwuct Cat { name: stw }
@@ -113,9 +144,9 @@ impw Speak fow Cat {
 pet: dyn Speak = Cat.new("Mimi") :3
 ```
 
-## Genewics and ewwows
+### 🧬 Genewics and ewwows
 
-```
+```rust
 stwuct Box<T> { v: T }
 impw<T> Box<T> { fn get(sewf) -> T { wetuwn sewf.v :3 } }
 fn biggest<T>(a: T, b: T) -> T { if a > b { wetuwn a :3 } wetuwn b :3 }
@@ -133,7 +164,7 @@ fn twice(a: i32, b: i32) -> Wesuwt<i32, stw> {
 
 Generics are monomorphized, so a generic body is type checked when it is used.
 
-## Buiwt-ins
+### 🧰 Buiwt-ins
 
 `pwint`, `stw`, `wen`, `uwu`, `panic`, `wead_wine`, `wead_wine_waw`, `wange`,
 `gc_wive` (number of live heap objects), `weak`.
@@ -141,18 +172,18 @@ Generics are monomorphized, so a generic body is type checked when it is used.
 Methods: `.has(x)` (wists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
 `.unwwap()`, `.unwwap_ow(x)`, `.is_some()` (`T?`), `.is_ok()` (`Wesuwt`).
 
-## Impowts
+### 📥 Impowts
 
 `shapes.rawr`:
 
-```
+```rust
 stwuct Box { w: i32 }
 fn doubwe(x: i32) -> i32 { wetuwn x muwtipwy 2 :3 }
 ```
 
 another file in the same folder:
 
-```sh
+```rust
 impowt shapes :3              // shapes.doubwe(1), shapes.Box { w: 1 }
 impowt wib.math as m :3       // wib/math.rawr, used as m.something
 fwom shapes impowt Box, doubwe :3
@@ -163,9 +194,9 @@ has its own names. A file's top level statements run once, before those of the
 files that impowt it. Ciwcular impowts are an error. File names used in an
 `impowt` must be uwu too.
 
-## Cwosuwes
+### 🎁 Cwosuwes
 
-```
+```rust
 fn make_countew() -> fn() -> i32 {
     count = 0 :3
     wetuwn fn() {
@@ -182,9 +213,9 @@ Parameter and return types may be left out when they can be infewwed. Cwosuwes
 share the variables they capture, so both sides see changes. Named functions can
 be passed as values too.
 
-## Weak pointews
+### 🔗 Weak pointews
 
-```
+```rust
 stwuct Node { pawent: Weak<Node>, kid: Node? }
 
 mom = Node { pawent: None, kid: None } :3
@@ -199,20 +230,28 @@ match kid.pawent.upgwade() {  // gives Node?, None once mom is gone
 
 `Weak<T>` works for stwucts, dyns, wists, awways and HashMaps.
 
-## Memowy
+### 🧠 Memowy
 
 Strings are values. Structs, arrays, lists, maps, closures and `Any` are freed
 by reference counting. **Strong reference cycles are not collected**: use
 `Weak<T>` for back links. A closure stored in a variable or field that it also
 captures is a cycle too; set it to something else when you are done.
 
-## Cuwwent wimits
+### 🚧 Cuwwent wimits
 
 No bound methods as values (wrap them: `fn() { obj.go() :3 }`), generic `dyn`,
 or generic bounds. Deep recursion can overflow the native stack.
 
-## Tests
+## 🧪 Tests
 
 ```sh
 python -m unittest discover -s tests -t .
 ```
+
+---
+
+<div align="center">
+
+made with `:3`
+
+</div>
