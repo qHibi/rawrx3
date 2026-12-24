@@ -2,6 +2,7 @@ import re
 from dataclasses import dataclass
 
 from .errors import RawrError
+from .sounds import SOUND_PATTERN, sound_at
 from .uwufy import is_uwu, strip_stutter, uwufy_identifier, uwufy_text
 
 KEYWORDS = {
@@ -10,6 +11,8 @@ KEYWORDS = {
     "ewif", "ewse", "fow", "fn", "globaw", "if", "in", "is", "match", "nyot",
     "ow", "pass", "retuwn", "whiwe", "stwuct", "dyn", "impl",
     "impowt", "fwom",
+    # "stutter" is exempt from the uwu rule; "stuttew" means the same
+    "stutter",
     # word operators
     "plus", "minyus", "muwtiply", "divide", "moduwo",
 }
@@ -42,9 +45,11 @@ TOKEN_RE = re.compile(r"""
   | (?P<str>u?"(\\.|[^"\\\n])*")
   | (?P<float>\d[\d_]*\.\d[\d_]*([eE][+-]?\d+)?)
   | (?P<int>0x[0-9a-fA-F][0-9a-fA-F_]*|0b[01][01_]*|\d[\d_]*)
+  | (?P<purrs>\*purrs\*)
+  | (?P<sound>""" + SOUND_PATTERN + r""")
   | (?P<ident>(?:(?i:(?P<stutter>[a-z])-(?=(?P=stutter))))?[^\W\d]\w*)
   | (?P<end>:3(?!\d))
-  | (?P<op>->|=>|==|!=|<=|>=|[{}()\[\],.:;<>=?])
+  | (?P<op>->|=>|==|!=|<=|>=|[{}()\[\],.:;<>=?~])
 """, re.VERBOSE)
 
 
@@ -76,6 +81,12 @@ def _string(raw, pos):
 
 def lex(source):
     tokens, i, line, line_start = [], 0, 1, 0
+    names, owed = 0, None  # owed: (sound, number, name, position)
+
+    def missing():
+        sound, number, name, where = owed
+        return RawrError(f"name #{number} '{name}' needs '{sound}' after it "
+                         "('rawrx3 nya' adds the sounds fow you)", where)
     while i < len(source):
         pos = (line, i - line_start + 1)
         m = TOKEN_RE.match(source, i)
@@ -87,6 +98,14 @@ def lex(source):
                 raise RawrError("unterminated string", pos)
             raise RawrError(f"unexpected charactew {c!r}", pos)
         kind, text = m.lastgroup, m.group()
+        if kind == "sound":
+            if not owed:
+                raise RawrError(f"'{text}' is nyot due here ('rawrx3 nya' places the sounds)", pos)
+            if text != owed[0]:
+                raise missing()
+            owed = None
+        elif owed and kind not in ("ws", "comment"):
+            raise missing()
         if kind == "str":
             tokens.append(Token("str", _string(text, pos), pos))
         elif kind == "int":
@@ -97,21 +116,28 @@ def lex(source):
             tokens.append(Token("float", float(text.replace("_", "")), pos))
         elif kind == "ident":
             name = strip_stutter(text)
+            if name == "stuttew":
+                name = "stutter"
             if name in RENAMED:
                 raise RawrError(f"'{name}' is now spelled '{RENAMED[name]}'", pos)
-            if not is_uwu(name):
+            if name != "stutter" and not is_uwu(name):
                 hint = HINTS.get(name, uwufy_identifier(name))
                 raise RawrError(f"'{name}' is not uwu enough, use '{hint}' instead", pos)
             if name in RESERVED:
                 extra = f", use '{HINTS[name]}'" if name in HINTS else ""
                 raise RawrError(f"'{name}' is a resewved keywowd{extra}", pos)
             tokens.append(Token("kw" if name in KEYWORDS else "ident", name, pos))
-        elif kind in ("end", "op"):
+            names += 1
+            if sound_at(names):
+                owed = (sound_at(names), names, text, pos)
+        elif kind in ("end", "op", "purrs"):
             tokens.append(Token("op", text, pos))
         newlines = text.count("\n")
         if newlines:
             line += newlines
             line_start = i + text.rfind("\n") + 1
         i = m.end()
+    if owed:
+        raise missing()
     tokens.append(Token("eof", "<end of file>", (line, i - line_start + 1)))
     return tokens

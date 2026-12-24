@@ -60,6 +60,23 @@ def boxed_names(stmts):
     return assigned & captured
 
 
+def source_of(node):
+    """A short rawrx3 spelling of an expression, for hints."""
+    if node.kind == "Name":
+        return node.name
+    if node.kind == "Field":
+        return f"{source_of(node.value)}.{node.name}"
+    if node.kind == "Index":
+        return f"{source_of(node.value)}[{source_of(node.index)}]"
+    if node.kind == "Int":
+        return str(node.value)
+    if node.kind == "Call":
+        if node.purred:
+            return f"({source_of(node.func)}) *purrs*"
+        return f"{source_of(node.func)}({'...' if node.args else ''})"
+    return "object"
+
+
 def cstring(text):
     data = text.encode("utf-8", "surrogatepass")
     out = "".join(chr(b) if 32 <= b < 127 and b not in (34, 92, 63) else f"\\{b:03o}" for b in data)
@@ -791,6 +808,9 @@ class Compiler:
             err("nyumbew is too big", node)
         return t, f"static_cast<{self.cpp(t)}>({value!r})"
 
+    def e_Stutter(self, node, expected):
+        return STW, self.tmp(STW, f"rawr::stutter({self.value(node.value, STW)})")
+
     def e_Str(self, node, expected):
         return STW, cstring(node.value)
 
@@ -1268,6 +1288,8 @@ class Compiler:
                         t = self.struct_type(owner, (), node)
                     info = self.struct_insts[t]
                     fn, env = info.methods[name]
+                    if node.purred:
+                        err(f"'*purrs*' is fow methods of an object, write {base.name}.{name}()", node)
                     return self.call(fn, env, f"f_{owner}_{name}", ("m", t, name), args, node, expected)
             err(f"'{base.name}' has no function '{name}'", node)
         t, v = self.expr(base, None)
@@ -1276,23 +1298,36 @@ class Compiler:
             if len(args) != n:
                 err(f"'{name}' takes {n} awgument(s)", node)
 
+        def purr(takes):
+            """Methods with no awguments are called with *purrs*, and only that way."""
+            if takes == 0 and not node.purred:
+                err(f"'{name}' takes no awguments, so it has to purr: "
+                    f"write ({source_of(func)}) *purrs*", node)
+            if takes and node.purred:
+                err(f"'{name}' takes {takes} awgument(s), write {source_of(func)}(...)", node)
+
         if t.name == "struct" and name in self.struct_insts[t].methods:
             info = self.struct_insts[t]
             fn, env = info.methods[name]
             if not fn.params or fn.params[0].name != "sewf":
                 err(f"call this one as {t.extra}.{name}(...)", node)
+            purr(len(fn.params) - 1)
             key = ("m", t, name)
             if not self.generic_params(fn):
                 self.method_sig(info, name)
             return self.call(fn, env, f"f_{t.extra}_{name}", key, args, node, expected, receiver=v)
         if t.name == "struct" and name in self.struct_insts[t].fields:
             ft = self.struct_insts[t].fields[name]
+            if node.purred:
+                err(f"'{name}' is a fiewd, nyot a method, write {source_of(func)}()", node)
             return self.call_value(ft, self.tmp(ft, f"{v}->m_{name}"), args, node)
         if t.name == "weak" and name == "upgwade":
+            purr(0)
             check(0)
             return self.result(Type("opt", (t.args[0],)), f"{v}.upgrade()")
         if t.name == "dyn" and name in self.trait_sig(t.extra):
             params, ret = self.trait_sig(t.extra)[name]
+            purr(len(params))
             check(len(params))
             values = [self.value(a, p) for a, p in zip(args, params)]
             return self.result(ret, f"{v}->m_{name}({', '.join(values)})")
@@ -1307,9 +1342,11 @@ class Compiler:
         if t.name in ("opt", "resuwt"):
             flag = "has" if t.name == "opt" else "is_ok"
             if name == ("is_some" if t.name == "opt" else "is_ok"):
+                purr(0)
                 check(0)
                 return self.result(BOOW, f"{v}.{flag}")
             if name == "unwrap":
+                purr(0)
                 check(0)
                 self.emit(f'if (!{v}.{flag}) rawr::panic("unwrap faiwed on " + rawr::str({v}));')
                 return self.result(t.args[0], f"{v}.v")

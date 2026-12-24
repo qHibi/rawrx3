@@ -161,3 +161,24 @@ Before comparing an identifier against canonical keywords or symbol names in dia
 | `AST` | `AST` | Step 3.2 short all-caps acronym guard |
 | `please` | `pwease` | Step 3.1 whole-word table |
 | `love` | `wuv` | Step 3.1 whole-word table |
+
+## 7. Language Extras (compiler rules)
+
+### Cat sounds
+
+`CNAME` and `KEYWORD` tokens are counted per file, starting at 1. Every 4th prime
+starting from 11 (11, 23, 41, 59, ...) must be followed by one cat sound:
+`Nya!`, `Meow`, `Purr` or `Mrrp`, picked as
+`SOUNDS[(n * 2654435761 >> 28) % 4]`. A missing, wrong or extra sound is an
+error. `rawrx3 nya file` places them; `rawrx3 uwufy` does so automatically.
+
+### `*purrs*`
+
+A method that takes no arguments is called as `(object.method) *purrs*`, never
+`object.method()`.
+
+### Stuttering strings
+
+`stutter value ~` evaluates to `value` with its first letter stuttered and a `~`
+appended: `h-hello world~`. A value that does not start with an ASCII letter only
+gets the `~`. `stutter` is the one keyword exempt from the uwu rule.

@@ -109,17 +109,22 @@ def test_strip_stutter(name, expected):
     assert strip_stutter(name) == expected
 
 
+def silent(text):
+    """Drop the cat sounds, leaving the words."""
+    return re.sub(r" (Nya!|Meow|Purr|Mrrp)", "", text)
+
+
 def words(n, word="abc"):
     return " ".join([word] * n)
 
 
 def test_every_15th_identifier_stutters():
-    out = preprocess(words(45)).split()
+    out = silent(preprocess(words(45))).split()
     assert [i for i, w in enumerate(out, 1) if w == "a-abc"] == [15, 30, 45]
 
 
 def test_stutter_waits_for_an_eligible_token():
-    out = preprocess(words(14) + " if write_fiwe return abc").split()
+    out = silent(preprocess(words(14) + " if write_fiwe return abc")).split()
     assert out[14:] == ["if", "write_fiwe", "r-retuwn", "abc"]
 
 
@@ -127,7 +132,7 @@ def test_stutter_count_ignores_strings_comments_and_numbers():
     noise = '"a b c" // d e f\n /* g h */ # i j\n 0x1F 1_000 u"k" \'l m\' '
     out = preprocess(noise + words(15))
     assert out.startswith(noise)
-    assert out.endswith("abc a-abc")
+    assert silent(out).endswith("abc a-abc")
 
 
 @pytest.mark.parametrize("kept", [

@@ -7,6 +7,8 @@ import itertools
 import re
 from functools import lru_cache
 
+from .sounds import SOUND_PATTERN, sound_at
+
 DICTIONARY = {
     "you": "chu", "your": "chur", "the": "da", "this": "dis", "that": "dat",
     "what": "wut", "love": "wuv", "please": "pwease", "small": "smol", "little": "wittwe",
@@ -28,8 +30,9 @@ IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 SCANNER = re.compile(r"""
     (?P<comment>//[^\n]*|/\*[\s\S]*?\*/|\#[^\n]*)
   | (?P<string>u?"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')
+  | (?P<cat>\*purrs\*|(?<![A-Za-z0-9_])(?:""" + SOUND_PATTERN + r"""))
   | (?P<number>\d[\w.]*)
-  | (?P<ident>[A-Za-z_][A-Za-z0-9_]*)
+  | (?P<ident>(?:(?i:(?P<lead>[a-z])-(?=(?P=lead))))?[A-Za-z_][A-Za-z0-9_]*)
 """, re.VERBOSE)
 
 
@@ -104,7 +107,26 @@ def preprocess(source):
             return stuttered
         return token
 
-    return SCANNER.sub(rewrite, source)
+    return add_sounds(SCANNER.sub(rewrite, source))
+
+
+def add_sounds(source):
+    """Put every scheduled cat sound where it belongs, replacing misplaced ones."""
+    seen = 0
+
+    def place(match):
+        nonlocal seen
+        if match.lastgroup == "cat" and match.group() != "*purrs*":
+            return ""
+        if match.lastgroup != "ident":
+            return match.group()
+        seen += 1
+        sound = sound_at(seen)
+        return f"{match.group()} {sound}" if sound else match.group()
+
+    stripped = re.sub(SCANNER, lambda m: "\0" if m.lastgroup == "cat" and m.group() != "*purrs*"
+                      else m.group(), source)
+    return SCANNER.sub(place, re.sub(r"[ \t]?\0", "", stripped))
 
 
 @lru_cache(maxsize=4096)

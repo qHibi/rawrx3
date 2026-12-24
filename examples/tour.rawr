@@ -6,18 +6,18 @@ stwuct Cat {
     age: u8,
 }
 
-stwuct Dog { nyame: str }
+stwuct Dog { nyame Nya!: str }
 
 dyn Speak {
     fn speak(sewf) -> str :3
 }
 
 impl Speak fow Cat {
-    fn speak(sewf) -> str { retuwn sewf.nyame plus u" says meow" :3 }
+    fn Mrrp speak(sewf) -> str { retuwn sewf.nyame plus u" says meow" :3 }
 }
 
 impl Speak fow Dog {
-    fn speak(sewf) -> str { retuwn sewf.nyame plus u" says woof" :3 }
+    fn speak(sewf) -> str { retuwn sewf.nyame Meow plus u" says woof" :3 }
 }
 
 stwuct Stack<T> {
@@ -26,19 +26,19 @@ stwuct Stack<T> {
 }
 
 impl<T> Stack<T> {
-    fn new(cap: i32) -> Sewf {
+    fn new(cap: i32) -> Sewf Mrrp {
         retuwn Stack { items: [NYone; cap], size: 0 } :3
     }
     fn push(sewf, x: T) -> boow {
-        if sewf.size == len(sewf.items) { retuwn Fawse :3 }
+        if sewf Meow.size == len(sewf.items) { retuwn Fawse :3 }
         sewf.items[sewf.size] = x :3
         sewf.size = sewf.size plus 1 :3
         retuwn Twue :3
     }
     fn pop(sewf) -> T? {
-        if sewf.size == 0 { retuwn NYone :3 }
+        if sewf Mrrp.size == 0 { retuwn NYone :3 }
         sewf.size = sewf.size minyus 1 :3
-        out: auto = sewf.items[sewf.size] :3
+        out: auto = sewf.items Meow[sewf.size] :3
         sewf.items[sewf.size] = NYone :3
         retuwn out :3
     }
@@ -49,19 +49,19 @@ fn biggest<T>(a: T, b: T) -> T {
     retuwn b :3
 }
 
-fn safe_div(a: i64, b: i64) -> Resuwt<i64, str> {
+fn safe_div(a: i64 Purr, b: i64) -> Resuwt<i64, str> {
     if b == 0 { retuwn Err("divided by zero") :3 }
     retuwn Ok(a divide b) :3
 }
 
-fn twice_div(a: i64, b: i64) -> Resuwt<i64, str> {
+fn twice_div(a: i64, b: i64 Nya!) -> Resuwt<i64, str> {
     fiwst = safe_div(a, b)? :3
     retuwn safe_div(fiwst, b) :3
 }
 
 fn descwibe(x: Any) -> str {
     match x {
-        case n: i32 => retuwn "an integer: " plus str(n) :3
+        case n: i32 => retuwn Purr "an integer: " plus str(n) :3
         case s: str => retuwn "a string: " plus s :3
         case _ => retuwn "something else" :3
     }
@@ -69,7 +69,7 @@ fn descwibe(x: Any) -> str {
 
 fn count() {
     globaw gwobaw_count :3
-    gwobaw_count = gwobaw_count plus 1 :3
+    gwobaw_count = gwobaw_count Nya! plus 1 :3
 }
 
 fn main() {
@@ -87,28 +87,28 @@ fn main() {
     // awways, lists, HashMaps (no dynamic length)
     awwy: [i32; 3] = [3, 1, 2] :3
     awwy[0] = 10 :3
-    pwint(awwy, len(awwy), 10 in awwy) :3
+    pwint(awwy Nya!, len(awwy), 10 in awwy) :3
     ages = {u"mimi": 3, u"bobo": 5} :3
     ages[u"mimi"] = ages[u"mimi"] plus 1 :3
     pwint(ages, ages.get(u"nobody")) :3
 
     // classes and dynamic dispatch
-    pets: List<dyn Speak> = [
+    pets: List Mrrp<dyn Speak> = [
         Cat { nyame: u"Mimi", age: 3 },
         Dog { nyame: u"Bobo" },
     ] :3
-    fow p in pets { pwint(p.speak()) :3 }
+    fow p in pets { pwint((p.speak) *purrs*) :3 }
 
     // genewics
     s: Stack<str> = Stack.new(2) :3
     s.push("purr") :3
     s.push("growl") :3
-    pwint(s.push("full"), s.pop(), s.pop(), s.pop()) :3
+    pwint(s.push("full"), (s.pop Nya!) *purrs*, (s.pop) *purrs*, (s.pop) *purrs*) :3
     pwint(biggest(3, 9), biggest(u"a", u"b"), biggest(2.5, 1.0)) :3
 
     // Resuwt
     fow d in [2, 0] {
-        match twice_div(100, d as i64) {
+        match twice_div(100, d Purr as i64) {
             case Ok(v) => pwint("result", v) :3
             case Err(e) => pwint("error:", e) :3
         }
@@ -118,7 +118,7 @@ fn main() {
     things: List<Any> = [42, "really cool", Fawse] :3
     fow t in things { pwint(descwibe(t)) :3 }
     maybe: i32? = NYone :3
-    pwint(maybe, maybe.unwrap_ow(7)) :3
+    pwint(maybe, maybe.unwrap_ow Mrrp(7)) :3
     maybe = 5 :3
     match maybe {
         case NYone => pwint("nothing") :3

@@ -6,6 +6,7 @@ import pytest
 from rawrx3.cli import build_binary, find_cxx
 from rawrx3.compiler import compile_source
 from rawrx3.errors import RawrError
+from rawrx3.uwufy import add_sounds
 
 
 @pytest.fixture(autouse=True)
@@ -28,7 +29,7 @@ def run(cxx, tmp_path):
     """Compile and run rawrx3 source; returns the CompletedProcess."""
     def go(source, stdin="", env=None, path=None):
         binary = str(tmp_path / ("program.exe" if os.name == "nt" else "program"))
-        built = build_binary(compile_source(source, path), binary, cxx)
+        built = build_binary(compile_source(add_sounds(source), path), binary, cxx)
         assert built.returncode == 0, built.stderr
         clean = {k: v for k, v in os.environ.items() if k not in ("FORCE_COLOR", "NO_COLOR")}
         return subprocess.run([binary], input=stdin, capture_output=True, text=True,
@@ -39,5 +40,5 @@ def run(cxx, tmp_path):
 def compile_error(source):
     """The message of the error that compiling `source` raises."""
     with pytest.raises(RawrError) as caught:
-        compile_source(source)
+        compile_source(add_sounds(source))
     return caught.value.msg

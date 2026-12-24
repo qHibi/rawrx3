@@ -381,7 +381,12 @@ class Parser:
         while True:
             pos = self.tok.pos
             if self.eat("("):
-                node = Node("Call", node.pos, func=node, args=self.args(")"))
+                node = Node("Call", node.pos, func=node, args=self.args(")"), purred=False)
+            elif self.is_("*purrs*"):
+                if node.kind != "Field" or not getattr(node, "grouped", False):
+                    self.fail("'*purrs*' goes after a method in parentheses: (object.method) *purrs*")
+                self.next()
+                node = Node("Call", node.pos, func=node, args=[], purred=True)
             elif self.eat("["):
                 old, self.no_struct = self.no_struct, False
                 node = Node("Index", pos, value=node, index=self.expr())
@@ -435,7 +440,14 @@ class Parser:
             node = self.expr()
             self.no_struct = old
             self.expect(")")
+            node.grouped = True
             return node
+        if self.eat("stutter"):
+            old, self.no_struct = self.no_struct, False
+            value = self.expr()
+            self.no_struct = old
+            self.expect("~")
+            return Node("Stutter", pos, value=value)
         if self.eat("["):
             if self.eat("]"):
                 return Node("ListLit", pos, items=[])

@@ -341,6 +341,11 @@ inline std::string uwu(const std::string& s) {
     }
     return out;
 }
+// stutter "hello" ~  ->  h-hello~
+inline std::string stutter(const std::string& s) {
+    const bool letter = !s.empty() && uw::alpha(s[0]);
+    return (letter ? std::string{s[0], '-'} : std::string()) + s + "~";
+}
 inline std::string read_line() { std::string s; std::getline(std::cin, s); return s; }
 
 // ---------------------------------------------------------------- Any

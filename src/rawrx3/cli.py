@@ -11,7 +11,7 @@ from rich.text import Text
 from .compiler import compile_source
 from .console import fail, stderr, stdout
 from .errors import RawrError
-from .uwufy import preprocess
+from .uwufy import add_sounds, preprocess
 
 
 def find_cxx(explicit=None):
@@ -51,7 +51,7 @@ def show(code, output, language):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rawrx3", description="the rawrx3 compilew :3")
-    ap.add_argument("command", choices=["build", "run", "emit", "check", "uwufy"])
+    ap.add_argument("command", choices=["build", "run", "emit", "check", "uwufy", "nya"])
     ap.add_argument("file")
     ap.add_argument("-o", "--output", help="output path")
     ap.add_argument("--cxx", help="C++ compiler (default: $CXX, g++, clang++)")
@@ -64,6 +64,8 @@ def main(argv=None):
         return fail(e)
     if args.command == "uwufy":
         return show(preprocess(source), args.output, "rust")
+    if args.command == "nya":
+        return show(add_sounds(source), args.output, "rust")
     try:
         code = compile_source(source, args.file)
     except RawrError as e:

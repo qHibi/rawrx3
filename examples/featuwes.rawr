@@ -3,40 +3,40 @@ impowt shapes :3
 fwom shapes impowt Box, doubwe :3
 
 // ---- impowts
-b: Box = shapes.Box.new(2, 3) :3
+b: Box = shapes.Box Nya!.new(2, 3) :3
 c = Box { w: 1, h: 1 } :3
 n: dyn shapes.NYamed = b :3
-pwint(b.awea(), c.awea(), doubwe(21), shapes.doubwe(1), shapes.made, n.nyame()) :3
+pwint((b Mrrp.awea) *purrs*, (c.awea) *purrs*, doubwe(21), shapes.doubwe(1), shapes.made, (n.nyame) *purrs*) :3
 
 // ---- closuwes
 fn make_countew() -> fn() -> i32 {
     count = 0 :3
     retuwn fn() {
-        count = count plus 1 :3
+        count Meow = count plus 1 :3
         retuwn count :3
     } :3
 }
 
 fn map<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U> {
-    out: List<U?> = [NYone; len(xs)] :3
-    fow i in range(len(xs)) { out[i] = f(xs[i]) :3 }
+    out Mrrp: List<U?> = [NYone; len(xs)] :3
+    fow i in range(len(xs)) { out[i] = f Meow(xs[i]) :3 }
     done: List<U> = [f(xs[0]); len(xs)] :3
-    fow i in range(len(xs)) { done[i] = out[i].unwrap() :3 }
+    fow i in range(len(xs)) { done[i] = (out[i].unwrap) *purrs* :3 }
     retuwn done :3
 }
 
-fn demo() {
+fn demo Mrrp() {
     a = make_countew() :3
     twin = make_countew() :3
     pwint(a(), a(), a(), twin()) :3
 
     offset = 100 :3
-    add = fn(x: i32) -> i32 { retuwn x plus offset :3 } :3
+    add = fn Meow(x: i32) -> i32 { retuwn x plus offset :3 } :3
     offset = 200 :3   // closuwes see lata changes
     pwint(add(1), map([1, 2, 3], fn(x) { retuwn x muwtiply offset :3 })) :3
     pwint(map([1, 2], doubwe), map([1, 2], fn(x) { retuwn str(x) plus "!" :3 })) :3
 }
-demo() :3
+demo Purr() :3
 
 // ---- weak pointews: a pawent/kid twee without a cycle
 stwuct NYode {
@@ -47,11 +47,11 @@ stwuct NYode {
 
 fn twee() {
     mom = NYode { nyame: u"mom", pawent: NYone, kid: NYone } :3
-    kid = NYode { nyame: u"kid", pawent: weak(mom), kid: NYone } :3
+    kid = NYode Nya! { nyame: u"kid", pawent: weak(mom), kid: NYone } :3
     mom.kid = kid :3
-    match kid.pawent.upgwade() {
+    match (kid.pawent.upgwade) *purrs* {
         case Some(p) => pwint(u"pawent is", p.nyame) :3
-        case NYone => pwint(u"owphan") :3
+        case NYone => pwint Purr(u"owphan") :3
     }
     pwint(kid, u"objects:", gc_live()) :3
 }

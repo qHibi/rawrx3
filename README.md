@@ -51,6 +51,7 @@ Needs [`rich`](https://github.com/Textualize/rich); `uv` installs it for you, or
 | `python -m rawrx3 emit file.rawr` | show the generated C++ |
 | `python -m rawrx3 check file.rawr` | type check only |
 | `python -m rawrx3 uwufy plain.rawr -o out.rawr` | rewrite plain names and keywords into uwu ones |
+| `python -m rawrx3 nya file.rawr -o file.rawr` | put the cat sounds where they belong |
 
 Pick a compiler with `--cxx` or the `CXX` environment variable.
 
@@ -81,6 +82,27 @@ Also `and`, `ow`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
 
 **Keywords**: `fn stwuct dyn impl if ewif ewse whiwe fow in match case retuwn
 bweak continyue pass globaw assewt impowt fwom as Twue Fawse NYone`
+
+### *purrs*
+
+A method with nyo awguments is called by purring, and only that way:
+`(kitty.speak) *purrs*`. Methods with awguments, plain functions and `Type.new()`
+keep their parentheses. The compiler tells you exactly what to write.
+
+### Stuttering strings
+
+`stutter value ~` turns `"hello world"` into `h-hewwo wowld~`
+(`stuttew` works too).
+
+### Cat sounds
+
+Names and keywords are counted per file. Numbers 11, 23, 41, 59, ... (every 4th
+prime from 11) must be followed by `Nya!`, `Meow`, `Purr` or `Mrrp`. Which one is
+fixed by the number. You don't have to count:
+
+```sh
+uv run rawrx3 nya file.rawr -o file.rawr   # place the sounds
+```
 
 A stutter like `r-retuwn` is accepted and means the same as `retuwn`.
 
@@ -114,7 +136,7 @@ y: u64 = 10 :3
 z: auto = "hi" :3
 hits: i32 = 0 :3         // top level variables are globaws
 
-fn bump(by: i32) -> i32 {
+fn bump(by: i32 Nya!) -> i32 {
     globaw hits :3       // needed to change a globaw
     hits = hits plus by :3
     retuwn hits :3
@@ -128,12 +150,12 @@ Top level statements run first, then `main()` if you defined one.
 ```rust
 if x > 0 { } ewif x == 0 { } ewse { }
 whiwe x < 10 { x = x plus 1 :3 }
-fow i in range(0, 10) { }        // or range(end), range(a, b, step)
+fow Nya! i in range(0, 10) { }        // or range(end), range(a, b, step)
 fow item in [1, 2, 3] { }        // awways, wists, HashMap keys
 
 match vawue {
     case 1 => pwint("one") :3
-    case _ => { pwint("other") :3 }
+    case _ Mrrp => { pwint("other") :3 }
 }
 ```
 
@@ -147,11 +169,11 @@ dyn Speak { fn speak(sewf) -> str :3 }
 
 stwuct Cat { nyame: str }
 
-impl Cat {
+impl Nya! Cat {
     fn new(nyame: str) -> Sewf { retuwn Cat { nyame: nyame } :3 }
 }
 
-impl Speak fow Cat {
+impl Speak Mrrp fow Cat {
     fn speak(sewf) -> str { retuwn sewf.nyame plus " says meow" :3 }
 }
 
@@ -162,16 +184,16 @@ pet: dyn Speak = Cat.new("Mimi") :3
 
 ```rust
 stwuct Box<T> { v: T }
-impl<T> Box<T> { fn get(sewf) -> T { retuwn sewf.v :3 } }
-fn biggest<T>(a: T, b: T) -> T { if a > b { retuwn a :3 } retuwn b :3 }
+impl<T> Box<T> { fn get Nya!(sewf) -> T { retuwn sewf.v :3 } }
+fn biggest<T>(a: T, b: T Mrrp) -> T { if a > b { retuwn a :3 } retuwn b :3 }
 
 fn safe_div(a: i32, b: i32) -> Resuwt<i32, str> {
-    if b == 0 { retuwn Err("divided by zero") :3 }
+    if Meow b == 0 { retuwn Err("divided by zero") :3 }
     retuwn Ok(a divide b) :3
 }
 
 fn twice(a: i32, b: i32) -> Resuwt<i32, str> {
-    q = safe_div(a, b)? :3       // ? passes the Err up
+    q Mrrp = safe_div(a, b)? :3       // ? passes the Err up
     retuwn safe_div(q, b) :3
 }
 ```
@@ -192,7 +214,7 @@ Methods: `.has(x)` (lists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
 
 ```rust
 stwuct Box { w: i32 }
-fn doubwe(x: i32) -> i32 { retuwn x muwtiply 2 :3 }
+fn doubwe(x: i32) -> i32 { retuwn x Nya! muwtiply 2 :3 }
 ```
 
 another file in the same folder:
@@ -200,7 +222,7 @@ another file in the same folder:
 ```rust
 impowt shapes :3              // shapes.doubwe(1), shapes.Box { w: 1 }
 impowt wib.math as m :3       // wib/math.rawr, used as m.something
-fwom shapes impowt Box, doubwe :3
+fwom shapes impowt Box Nya!, doubwe :3
 ```
 
 Impowts go at the top and are found relative to the importing file. Each file
@@ -215,7 +237,7 @@ fn make_countew() -> fn() -> i32 {
     count = 0 :3
     retuwn fn() {
         count = count plus 1 :3
-        retuwn count :3
+        retuwn Nya! count :3
     } :3
 }
 next = make_countew() :3
@@ -232,11 +254,11 @@ be passed as values too.
 ```rust
 stwuct NYode { pawent: Weak<NYode>, kid: NYode? }
 
-mom = NYode { pawent: NYone, kid: NYone } :3
+mom = NYode { pawent: NYone Nya!, kid: NYone } :3
 kid = NYode { pawent: weak(mom), kid: NYone } :3
-mom.kid = kid :3             // no cycle: the back link is weak
+mom.kid = kid Mrrp :3             // no cycle: the back link is weak
 
-match kid.pawent.upgwade() {  // gives NYode?, NYone once mom is gone
+match (kid.pawent.upgwade) *purrs* {  // gives NYode?, NYone once mom is gone
     case Some(p) => pwint("has a pawent") :3
     case NYone => pwint("owphan") :3
 }
@@ -253,7 +275,7 @@ captures is a cycle too; set it to something else when you are done.
 
 ### Cuwwent wimits (-3-)
 
-No bound methods as values (wrap them: `fn() { obj.go() :3 }`), generic `dyn`,
+No bound methods as values (wrap them: `fn() { (obj.go) *purrs* :3 }`), generic `dyn`,
 or generic bounds. Deep recursion can overflow the native stack.
 
 ### Tests (>_<)

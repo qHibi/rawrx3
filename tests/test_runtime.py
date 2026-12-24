@@ -36,12 +36,12 @@ PROGRAMS = {
     "repeat": ("x = [[0; 2]; 2] :3\nx[0][0] = 1 :3\npwint(x) :3", "[[1, 0], [0, 0]]\n"),
     "map": ('m = {u"a": 1} :3\nm[u"a"] = 2 :3\npwint(m, m.get(u"b"), u"a" in m) :3', "{a: 2} NYone Twue\n"),
     "struct_method": ("stwuct Box { w: i32, h: i32 }\nimpl Box { fn awea(sewf) -> i32 "
-                      "{ retuwn sewf.w muwtiply sewf.h :3 } }\nb = Box { w: 2, h: 3 } :3\npwint(b, b.awea()) :3",
+                      "{ retuwn sewf.w muwtiply sewf.h :3 } }\nb = Box { w: 2, h: 3 } :3\npwint(b, (b.awea) *purrs*) :3",
                       "Box { w: 2, h: 3 } 6\n"),
     "dyn": ('dyn Speak { fn speak(sewf) -> str :3 }\nstwuct Cat { }\n'
             'impl Speak fow Cat { fn speak(sewf) -> str { retuwn u"meow" :3 } }\n'
-            'p: dyn Speak = Cat { } :3\npwint(p.speak()) :3', "meow\n"),
-    "option": ("x: i32? = NYone :3\npwint(x, x.unwrap_ow(7), x.is_some()) :3\nx = 5 :3\npwint(x, x.unwrap()) :3",
+            'p: dyn Speak = Cat { } :3\npwint((p.speak) *purrs*) :3', "meow\n"),
+    "option": ("x: i32? = NYone :3\npwint(x, x.unwrap_ow(7), (x.is_some) *purrs*) :3\nx = 5 :3\npwint(x, (x.unwrap) *purrs*) :3",
                "NYone 7 Fawse\nSome(5) 5\n"),
     "result": ('fn hawf(n: i32) -> Resuwt<i32, str> { if n moduwo 2 != 0 { retuwn Err(u"odd") :3 }\n'
                'retuwn Ok(n divide 2) :3 }\nfn quartew(n: i32) -> Resuwt<i32, str> '
@@ -50,7 +50,7 @@ PROGRAMS = {
     "any": ('xs: List<Any> = [1, u"a", Fawse] :3\nfow x in xs { match x { case n: i32 => pwint(u"int", n) :3\n'
             'case s: str => pwint(u"str", s) :3\ncase _ => pwint(u"other") :3 } }', "int 1\nstr a\nother\n"),
     "weak": ("stwuct NYode { v: i32 }\nfn f() { a = NYode { v: 1 } :3\nw: Weak<NYode> = weak(a) :3\n"
-             "pwint(w, w.upgwade()) :3 }\nf() :3", "Weak(awive) Some(NYode { v: 1 })\n"),
+             "pwint(w, (w.upgwade) *purrs*) :3 }\nf() :3", "Weak(awive) Some(NYode { v: 1 })\n"),
     "uwu_builtin": ('pwint(uwu(u"hello you")) :3', "hewwo chu\n"),
     "str_builtin": ('pwint(str(42) plus u"!") :3', "42!\n"),
     "unicode_len": ('pwint(len(u"héllo")) :3', "5\n"),
@@ -72,7 +72,7 @@ def test_program(run, source, expected):
     ("x = 0 :3\ny = 1 divide x :3", "divided by zewo"),
     ("x = [1] :3\npwint(x[5]) :3", "out of bounds"),
     ('m = {1: 2} :3\npwint(m[3]) :3', "is not in the HashMap"),
-    ("x: i32? = NYone :3\nx.unwrap() :3", "unwrap faiwed on NYone"),
+    ("x: i32? = NYone :3\n(x.unwrap) *purrs* :3", "unwrap faiwed on NYone"),
     ("x = 300 :3\ny = x as u8 :3", "does not fit"),
     ('assewt 1 == 2, u"nope" :3', "nope"),
     ("fow i in range(0, 5, 0) { }", "range step is zewo"),

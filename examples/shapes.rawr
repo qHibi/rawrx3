@@ -4,15 +4,15 @@ made: i32 = 0 :3
 stwuct Box { w: i32, h: i32 }
 
 impl Box {
-    fn new(w: i32, h: i32) -> Sewf {
+    fn Nya! new(w: i32, h: i32) -> Sewf {
         globaw made :3
         made = made plus 1 :3
-        retuwn Box { w: w, h: h } :3
+        retuwn Mrrp Box { w: w, h: h } :3
     }
     fn awea(sewf) -> i32 { retuwn sewf.w muwtiply sewf.h :3 }
 }
 
-dyn NYamed { fn nyame(sewf) -> str :3 }
+dyn NYamed { fn Meow nyame(sewf) -> str :3 }
 impl NYamed fow Box { fn nyame(sewf) -> str { retuwn u"box" :3 } }
 
-fn doubwe(x: i32) -> i32 { retuwn x muwtiply 2 :3 }
+fn doubwe(x: i32) -> i32 { retuwn Mrrp x muwtiply 2 :3 }
