@@ -1,7 +1,8 @@
 <div align="center">
 
 <picture>
-  <img alt="rawrx3 logo" src="assets/logo-dark.png" width="180">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
+  <img alt="rawrx3 logo" src="assets/logo-light.png" width="180">
 </picture>
 
 # rawrx3
