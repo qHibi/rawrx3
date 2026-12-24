@@ -1,5 +1,5 @@
 // hewwo wowld :3
-pwint("Hello World") :3
-pwint(u"Hello World") :3
-pwint(stutter "hello world" ~) :3   // h-hewwo wowld~
-pwint(stutter u"hello world" ~) :3  // h-hello world~
+pwint(h-hello world~) :3              // hello world
+nyame = k-kitty~ :3
+pwint("hello {nyame}, really!") :3    // hewwo kitty, reawwy!
+pwint(uwu(h-hello world~)) :3         // hewwo wowld

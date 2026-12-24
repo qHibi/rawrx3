@@ -6,8 +6,9 @@ from .lexer import lex
 class Module:
     """One source file, and how names written in it resolve."""
 
-    def __init__(self, source, path=None, prefix=""):
+    def __init__(self, source, path=None, prefix="", level=2):
         self.source, self.path = source, path
+        self.level = level
         self.prefix = prefix  # "" for the main file, "shapes." for imports
         self.imports = {}     # alias -> Module
         self.fwom = {}        # local name -> canonical name
@@ -39,7 +40,7 @@ class Parser:
     def __init__(self, module):
         Node.current = self.module = module
         self.aliases = set()
-        self.toks = lex(module.source)
+        self.toks = lex(module.source, module.level)
         self.i = 0
         self.no_struct = False  # True while parsing `if x {` style headers
 
@@ -137,7 +138,7 @@ class Parser:
             node = Node("Type", pos, name="[]", args=[elem], size=size)
         elif self.eat("dyn"):
             node = Node("Type", pos, name="dyn", args=[], trait=self.qualified())
-        elif self.eat("NYone"):
+        elif self.eat("Nyone"):
             node = Node("Type", pos, name="None", args=[])
         else:
             name = self.qualified()
@@ -325,7 +326,7 @@ class Parser:
 
     def pattern(self):
         pos = self.tok.pos
-        if self.eat("NYone"):
+        if self.eat("Nyone"):
             return Node("PNone", pos)
         if self.tok.kind == "ident":
             name = self.name()
@@ -411,15 +412,28 @@ class Parser:
         ret = self.type_() if self.eat("->") else None
         return Node("Lambda", pos, params=params, ret=ret, body=self.block())
 
+    def placeholder(self, tokens):
+        """Parse the expression inside {} with its own tokens."""
+        saved = self.toks, self.i, self.no_struct
+        self.toks, self.i, self.no_struct = tokens, 0, False
+        node = self.expr()
+        if self.tok.kind != "eof":
+            self.fail(f"one expwession per {{}}, what is '{self.tok.value}' doing there")
+        self.toks, self.i, self.no_struct = saved
+        return node
+
     def primary(self):
         t = self.tok
         pos = t.pos
+        if t.kind == "interp":
+            self.next()
+            return Node("Interp", pos, parts=[p if isinstance(p, str) else self.placeholder(p) for p in t.value])
         if t.kind in ("int", "float", "str"):
             self.next()
             return Node(t.kind.title(), pos, value=t.value)
         if self.is_("Twue") or self.is_("Fawse"):
             return Node("Bool", pos, value=self.next().value == "Twue")
-        if self.eat("NYone"):
+        if self.eat("Nyone"):
             return Node("NoneLit", pos)
         if self.eat("fn"):
             return self.lambda_(pos)
@@ -442,12 +456,6 @@ class Parser:
             self.expect(")")
             node.grouped = True
             return node
-        if self.eat("stutter"):
-            old, self.no_struct = self.no_struct, False
-            value = self.expr()
-            self.no_struct = old
-            self.expect("~")
-            return Node("Stutter", pos, value=value)
         if self.eat("["):
             if self.eat("]"):
                 return Node("ListLit", pos, items=[])

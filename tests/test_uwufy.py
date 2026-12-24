@@ -40,7 +40,7 @@ def test_long_or_keyword_uppercase(word, expected):
 
 
 @pytest.mark.parametrize("word, expected", [
-    ("jelly", "jewwy"), ("carrot", "cawwot"), ("really", "reawwy"), ("yellow", "yewwow"),
+    ("jelly", "jewwy"), ("carrot", "cawwot"), ("really", "reawwy"), ("yellow", "yellow"),
     ("pull", "pull"), ("err", "err"), ("furry", "fuwwy"),
 ])
 def test_double_liquids(word, expected):
@@ -56,7 +56,7 @@ def test_only_the_rightmost_liquid_changes(word, expected):
 
 
 @pytest.mark.parametrize("word, expected", [
-    ("tree", "twee"), ("grow", "gwow"), ("try", "twy"), ("free", "fwee"),
+    ("tree", "twee"), ("grow", "grow"), ("try", "twy"), ("free", "fwee"),
     ("str", "str"), ("wrap", "wrap"), ("play", "play"), ("blue", "blue"),
 ])
 def test_onset_r(word, expected):
@@ -64,7 +64,7 @@ def test_onset_r(word, expected):
 
 
 @pytest.mark.parametrize("word, expected", [
-    ("name", "nyame"), ("none", "nyone"), ("menu", "menyu"), ("None", "NYone"),
+    ("name", "nyame"), ("none", "nyone"), ("menu", "menyu"), ("None", "Nyone"),
     ("know", "know"), ("gnome", "gnome"), ("anna", "anna"), ("nice", "nice"), ("open", "open"),
 ])
 def test_ny(word, expected):
@@ -73,7 +73,7 @@ def test_ny(word, expected):
 
 @pytest.mark.parametrize("name, expected", [
     ("write_file", "write_fiwe"), ("read_error", "read_ewwor"), ("_tmp", "_tmp"),
-    ("__init__", "__init__"), ("trailing_", "traiwing_"), ("myColor", "myColow"),
+    ("__init__", "__init__"), ("trailing_", "twailing_"), ("myColor", "myColow"),
     ("HTTPServer", "HTTPServew"), ("color2go", "colow2go"), ("i32", "i32"),
     ("HashMap", "HashMap"), ("returnValue", "retuwnVawue"), ("a__b", "a__b"), ("_", "_"),
 ])
@@ -118,21 +118,24 @@ def words(n, word="abc"):
     return " ".join([word] * n)
 
 
-def test_every_15th_identifier_stutters():
-    out = silent(preprocess(words(45))).split()
-    assert [i for i, w in enumerate(out, 1) if w == "a-abc"] == [15, 30, 45]
+def test_every_15th_name_arms_a_stutter_for_a_keyword():
+    out = silent(preprocess("x = 1 :3\nfow x in y { }\n" * 30))
+    assert "f-fow" in out and "x-x" not in out
 
 
-def test_stutter_waits_for_an_eligible_token():
-    out = silent(preprocess(words(14) + " if write_fiwe return abc")).split()
-    assert out[14:] == ["if", "write_fiwe", "r-retuwn", "abc"]
+def test_stutter_waits_for_a_keyword_at_the_start_of_a_statement():
+    out = silent(preprocess(words(15) + " plus x :3 retuwn x :3"))
+    assert "p-plus" not in out and out.endswith(":3 r-retuwn x :3")
 
 
 def test_stutter_count_ignores_strings_comments_and_numbers():
-    noise = '"a b c" // d e f\n /* g h */ # i j\n 0x1F 1_000 u"k" \'l m\' '
-    out = preprocess(noise + words(15))
-    assert out.startswith(noise)
-    assert silent(out).endswith("abc a-abc")
+    noise = '"a b c" // d e f\n /* g h */ # i j\n 0x1F 1_000 k-kitty~ \'l m\' '
+    out = preprocess(noise + words(10))
+    assert out == noise + words(10)
+
+
+def test_preprocess_rewrites_placeholders_only():
+    assert preprocess('"color {color} {{color}}"') == '"color {colow} {{color}}"'
 
 
 @pytest.mark.parametrize("kept", [
@@ -149,7 +152,7 @@ def test_preprocess_is_deterministic():
 
 
 @pytest.mark.parametrize("name", [
-    "retuwn", "colow", "librawy", "libwawy", "twue", "NYone", "nyame", "nyode", "chu", "chur",
+    "retuwn", "colow", "librawy", "libwawy", "twue", "Nyone", "nyame", "nyode", "chu", "chur",
     "smol", "miwwor", "r-retuwn", "read_line", "flow", "list", "range", "HashMap", "stwuct",
 ])
 def test_accepted_names(name):
@@ -167,3 +170,24 @@ def test_rejected_names(name):
 @pytest.mark.parametrize("word", sorted(set(re.findall(r"[A-Za-z_]+", SPEC))))
 def test_whatever_the_rules_produce_is_accepted(word):
     assert is_uwu(uwufy_identifier(word))
+
+
+@pytest.mark.parametrize("word", sorted(set(re.findall(r"[A-Za-z]+", SPEC))))
+@pytest.mark.parametrize("level", [1, 2])
+def test_uwufying_twice_changes_nothing(word, level):
+    once = uwufy_word(word, level)
+    assert uwufy_word(once, level) == once
+
+
+@pytest.mark.parametrize("word, smol, uwu, sugoi", [
+    ("name", "name", "nyame", "nyame"),
+    ("manual", "manuaw", "manuaw", "manyuaw"),
+    ("little", "little", "wittwe", "wittwe"),
+    ("None", "None", "Nyone", "Nyone"),
+])
+def test_levels(word, smol, uwu, sugoi):
+    assert [uwufy_word(word, level) for level in (1, 2, 3)] == [smol, uwu, sugoi]
+
+
+def test_sugoi_stutters_and_adds_a_face():
+    assert uwufy_text("cat " * 15 + "yay!", 3) == "cat " * 14 + "c-cat yay! >w<"

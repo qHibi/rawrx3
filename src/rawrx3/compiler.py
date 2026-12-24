@@ -10,12 +10,11 @@ import os
 from .errors import RawrError
 from .modules import load
 from .parser import Node
+from .words import BUILTINS
 from .types import (ANY, BOOW, F64, I32, INT_RE, NULL, STW, VOID, Type, comparable,
                     int_range, is_float, is_int, is_num)
 
 LIMIT = 100  # max generic instantiations, guards against infinite recursion
-BUILTINS = {"pwint", "str", "len", "panic", "Some", "Ok", "Err", "read_line",
-            "read_line_raw", "uwu", "gc_live", "range", "weak"}
 BUILTIN_TYPES = {"boow", "str", "f32", "f64", "Any", "auto", "List", "HashMap",
                  "Resuwt", "Sewf", "Weak"}
 
@@ -105,7 +104,8 @@ class Ctx:
 
 
 class Compiler:
-    def __init__(self, modules):
+    def __init__(self, modules, level=2):
+        self.level = level
         self.modules = modules
         self.fns, self.structs, self.traits, self.impls = {}, {}, {}, {}
         self.counter = 0
@@ -187,7 +187,7 @@ class Compiler:
 
         if name == "None":
             if not allow_void:
-                err("'NYone' is only a type as a retuwn type; use 'T?' for nyuwwable values", node)
+                err("'Nyone' is only a type as a retuwn type; use 'T?' for nyuwwable values", node)
             return VOID
         if name == "?":
             inner = sub()[0]
@@ -689,7 +689,7 @@ class Compiler:
                 wild = True
             elif p.kind == "PNone":
                 if t.name != "opt":
-                    err(f"{t} is never NYone", p)
+                    err(f"{t} is never Nyone", p)
                 cond = f"!{v}.has"
                 seen.add("None")
             elif p.kind == "PSome":
@@ -808,8 +808,17 @@ class Compiler:
             err("nyumbew is too big", node)
         return t, f"static_cast<{self.cpp(t)}>({value!r})"
 
-    def e_Stutter(self, node, expected):
-        return STW, self.tmp(STW, f"rawr::stutter({self.value(node.value, STW)})")
+    def e_Interp(self, node, expected):
+        pieces = []
+        for part in node.parts:
+            if isinstance(part, str):
+                pieces.append(cstring(part))
+                continue
+            t, v = self.expr(part, None)
+            if t == VOID:
+                err("this expwession has no vawue", part)
+            pieces.append(cstring("Nyone") if t == NULL else f"rawr::str({v})")
+        return STW, self.tmp(STW, " + ".join(pieces))
 
     def e_Str(self, node, expected):
         return STW, cstring(node.value)
@@ -1078,7 +1087,7 @@ class Compiler:
             if NULL in (lt, rt):
                 other, ov = (rt, rv) if lt == NULL else (lt, lv)
                 if other.name != "opt":
-                    err(f"{other} is never NYone", node)
+                    err(f"{other} is never Nyone", node)
                 return BOOW, self.tmp(BOOW, f"{'!' if op == '==' else ''}{ov}.has")
             if lt.name in ("opt", "dyn"):
                 rv, rt = self.coerce(rt, rv, lt, node.right), lt
@@ -1115,7 +1124,7 @@ class Compiler:
         t, v = self.expr(node.value, None)
         if node.type.name == "None":
             if t.name != "opt":
-                err(f"{t} is never NYone", node)
+                err(f"{t} is never Nyone", node)
             cond = f"!{v}.has"
         else:
             cond, _ = self.type_test(t, v, self.resolve(node.type, self.ctx.env), node)
@@ -1195,7 +1204,7 @@ class Compiler:
             t, v = self.expr(a, None)
             if t == VOID:
                 err("this expwession has no vawue", a)
-            return t, v, '"NYone"' if t == NULL else f"rawr::str({v})"
+            return t, v, '"Nyone"' if t == NULL else f"rawr::str({v})"
 
         def colored(a):
             t, v, text = shown(a)
@@ -1214,7 +1223,7 @@ class Compiler:
         if name in ("read_line", "read_line_raw"):
             count(0)
             code = "rawr::read_line()"
-            return STW, self.tmp(STW, f"rawr::uwu({code})" if name == "read_line" else code)
+            return STW, self.tmp(STW, f"rawr::uwu({code}, {self.level})" if name == "read_line" else code)
         count(1)
         a = args[0]
         if name == "weak":
@@ -1233,7 +1242,7 @@ class Compiler:
         if name == "str":
             return STW, self.tmp(STW, shown(a)[2])
         if name == "uwu":
-            return STW, self.tmp(STW, f"rawr::uwu({self.value(a, STW)})")
+            return STW, self.tmp(STW, f"rawr::uwu({self.value(a, STW)}, {self.level})")
         if name == "panic":
             self.emit(f"rawr::panic({self.value(a, STW)});")
             return VOID, ""
@@ -1454,10 +1463,11 @@ class Compiler:
         return "\n".join(out) + "\n"
 
 
-def compile_source(source, path=None):
+def compile_source(source, path=None, level=2):
     """rawrx3 source text -> C++ source text. Raises RawrError.
-    `path` is used to find impowts (default: the cuwwent directowy)."""
+    `path` is used to find impowts (default: the cuwwent directowy).
+    `level` is how silly strings get: 1 smol, 2 uwu, 3 sugoi."""
     try:
-        return Compiler(load(source, path)).compile()
+        return Compiler(load(source, path, level), level).compile()
     except RecursionError:
         raise RawrError("pwogram is nested too deeply") from None

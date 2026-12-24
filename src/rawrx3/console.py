@@ -4,6 +4,8 @@ import sys
 from rich.console import Console
 from rich.text import Text
 
+from .tsundere import complain
+
 
 def stdout():
     return Console(file=sys.stdout, highlight=False, soft_wrap=True)
@@ -14,5 +16,6 @@ def stderr():
 
 
 def fail(message):
-    stderr().print(Text.assemble(("uwu oh no: ", "bold red"), (str(message), "yellow")))
+    opener, _ = complain(str(message))
+    stderr().print(Text.assemble((f"{opener} ", "bold red"), (str(message), "yellow")))
     return 1

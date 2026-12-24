@@ -11,7 +11,7 @@ from rich.text import Text
 from .compiler import compile_source
 from .console import fail, stderr, stdout
 from .errors import RawrError
-from .uwufy import add_sounds, preprocess
+from .uwufy import LEVELS, add_sounds, preprocess
 
 
 def find_cxx(explicit=None):
@@ -55,6 +55,8 @@ def main(argv=None):
     ap.add_argument("file")
     ap.add_argument("-o", "--output", help="output path")
     ap.add_argument("--cxx", help="C++ compiler (default: $CXX, g++, clang++)")
+    ap.add_argument("--level", choices=list(LEVELS), default="uwu",
+                    help="how silly strings get (names never change)")
     args = ap.parse_args(argv)
 
     try:
@@ -67,7 +69,7 @@ def main(argv=None):
     if args.command == "nya":
         return show(add_sounds(source), args.output, "rust")
     try:
-        code = compile_source(source, args.file)
+        code = compile_source(source, args.file, LEVELS[args.level])
     except RawrError as e:
         stderr().print(e.rich(source, args.file))
         return 1

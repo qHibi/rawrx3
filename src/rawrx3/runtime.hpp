@@ -95,7 +95,7 @@ struct Opt {
     T v{};
     static Opt some(T x) { Opt o; o.has = true; o.v = std::move(x); return o; }
     bool operator==(const Opt& o) const { return has == o.has && (!has || v == o.v); }
-    T get() const { if (!has) panic("unwrapped a NYone value"); return v; }
+    T get() const { if (!has) panic("unwrapped a Nyone value"); return v; }
 };
 
 template <class T, class E>
@@ -189,14 +189,14 @@ std::string str(T x) {
 template <class S> std::string str(const std::function<S>&) { return "<fn>"; }
 template <class T> std::string str(const Weak<T>& w) { return w.alive() ? "Weak(awive)" : "Weak(gone)"; }
 template <class T> std::string str(const Rc<T>& r) {
-    if (!r.p) return "NYone";
+    if (!r.p) return "Nyone";
     if (show_depth() > 8) return "...";
     ++show_depth();
     std::string s = r.p->show();
     --show_depth();
     return s;
 }
-template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "NYone"; }
+template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "Nyone"; }
 template <class T, class E> std::string str(const Res<T, E>& r) {
     return r.is_ok ? "Ok(" + str(r.v) + ")" : "Err(" + str(r.e) + ")";
 }
@@ -220,7 +220,7 @@ inline bool in(char c, const char* set) { for (; *set; ++set) if (low(c) == *set
 inline bool vowel(char c) { return in(c, "aeiouy"); }
 inline char w_of(char c) { return upper(c) ? 'W' : 'w'; }
 
-inline std::string word(const std::string& s) {
+inline std::string word(const std::string& s, int level) {
     const std::size_t n = s.size();
     bool any_alpha = false, any_lower = false;
     for (char c : s) { any_alpha |= alpha(c); any_lower |= lower(c); }
@@ -231,7 +231,7 @@ inline std::string word(const std::string& s) {
         {"you", "chu"}, {"your", "chur"}, {"the", "da"}, {"this", "dis"}, {"that", "dat"},
         {"what", "wut"}, {"love", "wuv"}, {"please", "pwease"}, {"small", "smol"}, {"little", "wittwe"}};
     for (const auto& row : table) {
-        if (key != row[0]) continue;
+        if (level < 2 || key != row[0]) continue;
         std::string out = row[1];
         if (!any_lower) { for (char& c : out) c = char(c - 'a' + 'A'); return out; }
         bool title = upper(s[0]);
@@ -239,24 +239,32 @@ inline std::string word(const std::string& s) {
         if (title) out[0] = char(out[0] - 'a' + 'A');
         return out;
     }
+    for (const auto& row : table) if (key == row[1]) return s;
     if (!any_lower && n <= 4 && key != "true" && key != "null" && key != "for") return s;
 
     std::string out = s;
     bool changed = false;
+    const bool done = key.find('w', 1) != std::string::npos;  // uwufy once
     // doubled liquids between vowels
-    for (std::size_t i = 1; i + 2 < n;) {
+    for (std::size_t i = 1; !done && !changed && i + 2 < n; ++i) {
         char a = low(s[i]);
         if (in(s[i - 1], "aeiou") && (a == 'l' || a == 'r') && low(s[i + 1]) == a && vowel(s[i + 2])) {
             out[i] = w_of(s[i]);
             out[i + 1] = w_of(s[i + 1]);
             changed = true;
-            i += 2;
-        } else {
-            ++i;
+        }
+    }
+    // an r after a consonant
+    int liquids = 0;
+    for (char c : key) liquids += c == 'r' || c == 'l';
+    for (std::size_t i = 1; !done && !changed && liquids <= 2 && i + 1 < n; ++i) {
+        if (low(s[i]) == 'r' && in(s[i - 1], "bcdfghjkmnpqstvz") && vowel(s[i + 1])) {
+            out[i] = w_of(s[i]);
+            changed = true;
         }
     }
     // the rightmost liquid after a vowel (of each run of letters)
-    if (!changed) {
+    if (!done && !changed) {
         bool later = false;
         for (std::size_t i = n; i-- > 1;) {
             if (!alpha(s[i])) { later = false; continue; }
@@ -266,31 +274,20 @@ inline std::string word(const std::string& s) {
             later = true;
         }
     }
-    // an r after a consonant
-    if (!changed) {
-        int liquids = 0;
-        for (char c : key) liquids += c == 'r' || c == 'l';
-        if (liquids <= 2) {
-            for (std::size_t i = 1; i + 1 < n; ++i) {
-                if (low(s[i]) == 'r' && in(s[i - 1], "bcdfghjkmnpqstvz") && vowel(s[i + 1])) {
-                    out[i] = w_of(s[i]);
-                    break;
-                }
+    // ny
+    if (level >= 3 || (level == 2 && !changed && !done)) {
+        for (std::size_t i = 0; i + 1 < out.size(); ++i) {
+            if (low(out[i]) == 'n' && !(i > 0 && in(out[i - 1], "nkg")) && in(out[i + 1], "aou")) {
+                out.insert(i + 1, 1, any_lower ? 'y' : 'Y');
+                break;
             }
         }
     }
-    // ny
-    std::string ny;
-    for (std::size_t i = 0; i < out.size(); ++i) {
-        ny += out[i];
-        if (low(out[i]) == 'n' && !(i > 0 && in(out[i - 1], "nkg")) && i + 1 < out.size() && in(out[i + 1], "aou"))
-            ny += upper(out[i]) ? 'Y' : 'y';
-    }
-    return ny;
+    return out;
 }
 
 // split camelCase; falls back to the whole segment when the pieces do not add up
-inline std::string segment(const std::string& s) {
+inline std::string segment(const std::string& s, int level) {
     std::vector<std::string> parts;
     const std::size_t n = s.size();
     std::size_t i = 0, used = 0;
@@ -311,18 +308,18 @@ inline std::string segment(const std::string& s) {
         used += end - i;
         i = end;
     }
-    if (used != n) return word(s);
+    if (used != n) return word(s, level);
     std::string out;
-    for (const auto& part : parts) out += word(part);
+    for (const auto& part : parts) out += word(part, level);
     return out;
 }
 
-inline std::string identifier(const std::string& s) {
+inline std::string identifier(const std::string& s, int level) {
     std::string out;
     std::size_t from = 0;
     while (true) {
         std::size_t at = s.find('_', from);
-        out += segment(s.substr(from, at == std::string::npos ? at : at - from));
+        out += segment(s.substr(from, at == std::string::npos ? at : at - from), level);
         if (at == std::string::npos) return out;
         out += '_';
         from = at + 1;
@@ -330,21 +327,30 @@ inline std::string identifier(const std::string& s) {
 }
 }  // namespace uw
 
-inline std::string uwu(const std::string& s) {
+inline std::string uwu(const std::string& s, int level = 2) {
     std::string out;
+    int seen = 0;
+    bool pending = false;
     for (std::size_t i = 0; i < s.size();) {
         if (!uw::start(s[i])) { out += s[i++]; continue; }
         std::size_t end = i + 1;
         while (end < s.size() && (uw::start(s[end]) || uw::digit(s[end]))) ++end;
-        out += uw::identifier(s.substr(i, end - i));
+        std::string token = uw::identifier(s.substr(i, end - i), level);
+        if (level >= 3) {
+            pending = ++seen % 15 == 0 || pending;
+            bool letters = token.size() >= 3;
+            for (char c : token) letters = letters && uw::alpha(c);
+            const bool already = i >= 2 && s[i - 1] == '-' && uw::low(s[i - 2]) == uw::low(token[0]);
+            if (pending && letters && !already) {
+                token = std::string{token[0], '-'} + token;
+                pending = false;
+            }
+        }
+        out += token;
         i = end;
     }
+    if (level >= 3 && !out.empty() && out.back() == '!') out += " >w<";
     return out;
-}
-// stutter "hello" ~  ->  h-hello~
-inline std::string stutter(const std::string& s) {
-    const bool letter = !s.empty() && uw::alpha(s[0]);
-    return (letter ? std::string{s[0], '-'} : std::string()) + s + "~";
 }
 inline std::string read_line() { std::string s; std::getline(std::cin, s); return s; }
 

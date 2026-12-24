@@ -20,7 +20,7 @@ def test_old_spellings_point_at_new_ones(old, new):
 
 
 @pytest.mark.parametrize("bad, good", [
-    ("return", "retuwn"), ("color", "colow"), ("None", "NYone"), ("not", "nyot"),
+    ("return", "retuwn"), ("color", "colow"), ("None", "Nyone"), ("not", "nyot"),
     ("minus", "minyus"), ("continue", "continyue"), ("global", "globaw"), ("name", "nyame"),
 ])
 def test_plain_names_get_a_hint(bad, good):
@@ -34,7 +34,8 @@ def test_plain_names_get_a_hint(bad, good):
     ("x = 1 / 2 :3", "use 'divide'"),
     ("x = 1 % 2 :3", "use 'moduwo'"),
     ('x = "oops :3', "unterminated string"),
-    (r'x = "\q" :3', "unknown escape"),
+    ('x = u"a" :3', "u-strings awe gone"),
+    (r'x = "\q{y}" :3', "unknown escape"),
     ("x = @ :3", "unexpected"),
     ("def = 1 :3", "use 'fn'"),
     ("class = 1 :3", "use 'stwuct + impl'"),
@@ -46,11 +47,11 @@ def test_plain_names_get_a_hint(bad, good):
     ("y() :3", "unknown function"),
     ("x: Missing = 1 :3", "unknown type"),
     ("x = 1 :3\nx: i32 = 2 :3", "awready declawed"),
-    ('x = 1 :3\nx = "s" :3', "type mismatch"),
+    ('x = 1 :3\nx = s-s~ :3', "type mismatch"),
     ("x: u8 = 300 :3", "does not fit in u8"),
     ("x = 1 plus 2.5 :3", "needs matching types"),
     ("x = [] :3", "can't infew"),
-    ("x = NYone :3", "can't infew"),
+    ("x = Nyone :3", "can't infew"),
     ("if 1 { }", "condition must be boow"),
     ("bweak :3", "outside of a loop"),
     ("continyue :3", "outside of a loop"),
@@ -78,8 +79,8 @@ def test_error_position_and_caret():
         compile_source(source)
     assert caught.value.pos == (2, 7)
     rendered = caught.value.render(source, "a.rawr")
-    assert rendered.splitlines()[0].startswith("a.rawr:2:7: uwu oh no:")
-    assert rendered.splitlines()[-1] == "        ^"
+    assert rendered.splitlines()[0].startswith("a.rawr:2:7: ")
+    assert rendered.splitlines()[-2] == "        ^"
 
 
 @pytest.mark.parametrize("source", [
@@ -90,9 +91,3 @@ def test_stutters_are_accepted(source):
     assert [t.value for t in lex(source)] == [t.value for t in lex(source.replace("r-r", "r").replace("p-p", "p").replace("v-v", "v"))]
 
 
-@pytest.mark.parametrize("literal, expected", [
-    ('"Hello World"', "Hewwo Wowld"), ('u"Hello World"', "Hello World"),
-    (r'"really\nreally"', "reawwy\nreawwy"), (r'"\r\t\0\\"', "\r\t\0\\"),
-])
-def test_string_literals(literal, expected):
-    assert lex(literal)[0].value == expected

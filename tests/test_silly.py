@@ -12,7 +12,7 @@ from rawrx3.sounds import SOUNDS, sound_at
 from rawrx3.uwufy import add_sounds, preprocess
 
 SCHEDULE = [11, 23, 41, 59, 73, 97, 109, 137, 157, 179, 197]
-CAT = "stwuct Cat { }\nimpl Cat { fn meow(sewf) -> str { retuwn u\"mew\" :3 }\n" \
+CAT = "stwuct Cat { }\nimpl Cat { fn meow(sewf) -> str { retuwn m-mew~ :3 }\n" \
       "fn eat(sewf, n: i32) -> i32 { retuwn n :3 }\nfn new() -> Sewf { retuwn Cat { } :3 } }\nc = Cat { } :3\n"
 
 
@@ -68,7 +68,7 @@ def test_add_sounds_is_stable_and_repairs():
 
 
 def test_strings_and_comments_are_not_counted_or_edited():
-    noise = '// Meow Purr *purrs*\ns = u"Nya! Meow" :3\n'
+    noise = '// Meow Purr *purrs*\ns = N-Nya! Meow~ :3\n'
     assert add_sounds(noise) == noise
 
 
@@ -98,28 +98,6 @@ def test_purring_calls(run, source, expected):
 ])
 def test_purr_hints(source, hint):
     assert hint in compile_error(CAT + source)
-
-
-@pytest.mark.parametrize("expression, expected", [
-    ('stutter "hello world" ~', "h-hewwo wowld~"),
-    ('stuttew u"hello world" ~', "h-hello world~"),
-    ('stutter u"Hello" ~', "H-Hello~"),
-    ('stutter u"42 cats" ~', "42 cats~"),
-    ('stutter u"" ~', "~"),
-    ('stutter u"a" plus u"b" ~', "a-ab~"),
-    ('stutter stutter u"hi" ~ ~', "h-h-hi~~"),
-])
-def test_stutter_strings(run, expression, expected):
-    assert run(f"pwint({expression}) :3").stdout == expected + "\n"
-
-
-@pytest.mark.parametrize("source, part", [
-    ('x = stutter u"a" :3', "expected '~'"),
-    ("x = stutter 1 ~ :3", "type mismatch"),
-    ('x = u"a" ~ :3', "missing ':3'"),
-])
-def test_stutter_errors(source, part):
-    assert part in compile_error(source)
 
 
 def test_nya_command_fixes_a_file(tmp_path):

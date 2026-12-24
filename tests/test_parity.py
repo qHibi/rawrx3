@@ -11,7 +11,7 @@ from rawrx3.uwufy import uwufy_text
 ROOT = Path(__file__).parent.parent
 HEADER = ROOT / "src" / "rawrx3" / "runtime.hpp"
 ECHO = """
-int main() { std::string line; while (std::getline(std::cin, line)) std::cout << rawr::uwu(line) << "\\n"; }
+int main() { std::string line; while (std::getline(std::cin, line)) std::cout << rawr::uwu(line, LEVEL) << "\\n"; }
 """
 
 
@@ -27,19 +27,20 @@ def corpus():
     return lines + ["you your the this that what love please small little YOU Please tHe café"]
 
 
-@pytest.fixture(scope="module")
-def echo(cxx, tmp_path_factory):
+@pytest.fixture(scope="module", params=[1, 2, 3], ids=["smol", "uwu", "sugoi"])
+def echo(request, cxx, tmp_path_factory):
     folder = tmp_path_factory.mktemp("parity")
-    (folder / "echo.cpp").write_text(HEADER.read_text(encoding="utf-8") + ECHO, encoding="utf-8")
+    (folder / "echo.cpp").write_text(HEADER.read_text(encoding="utf-8") + ECHO.replace("LEVEL", str(request.param)), encoding="utf-8")
     subprocess.run([cxx, "-std=gnu++17", "-O1", str(folder / "echo.cpp"), "-o", str(folder / "echo")],
                    check=True)
-    return str(folder / "echo")
+    return str(folder / "echo"), request.param
 
 
 def test_cpp_port_matches_python(echo):
-    lines = corpus()
-    got = subprocess.run([echo], input="\n".join(lines) + "\n", capture_output=True, text=True,
+    binary, level = echo
+    lines = corpus() + ["cat " * 40 + "yay!", "c-cat " * 20]
+    got = subprocess.run([binary], input="\n".join(lines) + "\n", capture_output=True, text=True,
                          encoding="utf-8", check=True).stdout.split("\n")[:-1]
     assert len(got) == len(lines)
-    wrong = [(a, uwufy_text(a), b) for a, b in zip(lines, got) if uwufy_text(a) != b]
+    wrong = [(a, uwufy_text(a, level), b) for a, b in zip(lines, got) if uwufy_text(a, level) != b]
     assert not wrong[:10]

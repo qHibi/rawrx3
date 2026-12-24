@@ -73,9 +73,17 @@ colors off.
 **Statements end with `:3`** (optional after a `}`). Newlines don't matter.
 Because `:3` is one token, write map entries with a space: `{k: 3}`.
 
-**Strings are uwufied** with the same rules: `"really"` is `reawwy`. Use `u"really"`
-to keep it. Escapes like `\n` and `\r` are not affected. `read_line()` uwufies
+**Strings** come in two kinds:
+
+- `h-hello world~` is a stutter string: exactly the text `hello world`, never uwufied.
+  `~` alone is the empty string. Write `\~` for a tilde.
+- `"hi {name}!"` or `'hi {name}!'` interpolates, and uwufies the text around the
+  `{}` (`{{` and `}}` are literal braces). Quotes with nothing in `{}` are an error.
+
+`--level smol|uwu|sugoi` sets how silly quoted strings get. `read_line()` uwufies
 input too; `read_line_raw()` does not.
+
+**The compiler is a tsundere.** Every error comes with attitude.
 
 **Operators** are words: `plus`, `minyus`, `muwtiply`, `divide`, `moduwo`.
 Also `and`, `ow`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
@@ -88,11 +96,6 @@ bweak continyue pass globaw assewt impowt fwom as Twue Fawse NYone`
 A method with nyo awguments is called by purring, and only that way:
 `(kitty.speak) *purrs*`. Methods with awguments, plain functions and `Type.new()`
 keep their parentheses. The compiler tells you exactly what to write.
-
-### Stuttering strings
-
-`stutter value ~` turns `"hello world"` into `h-hewwo wowld~`
-(`stuttew` works too).
 
 ### Cat sounds
 

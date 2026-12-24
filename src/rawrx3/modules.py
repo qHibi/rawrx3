@@ -5,7 +5,7 @@ from .errors import RawrError
 from .parser import Module, parse
 
 
-def load(source, path=None):
+def load(source, path=None, level=2):
     """Returns modules in dependency order; the main file is last."""
     order, loaded, loading, prefixes = [], {}, set(), set()
 
@@ -37,7 +37,7 @@ def load(source, path=None):
                     n += 1
                     prefix = f"{stem}_{n}"
                 prefixes.add(prefix)
-                child = Module(text, file, prefix + ".")
+                child = Module(text, file, prefix + ".", level)
                 visit(child, real)
             child = loaded[real]
             if names is None:
@@ -61,5 +61,5 @@ def load(source, path=None):
         loaded[key] = module
         order.append(module)
 
-    visit(Module(source, path), os.path.realpath(path) if path else "<main>")
+    visit(Module(source, path, level=level), os.path.realpath(path) if path else "<main>")
     return order
