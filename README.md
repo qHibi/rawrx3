@@ -1,8 +1,7 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png">
-  <img alt="rawrx3 logo" src="assets/logo-light.png" width="180">
+  <img alt="rawrx3 logo" src="assets/logo-dark.png" width="180">
 </picture>
 
 # rawrx3
@@ -16,7 +15,6 @@
 
 ![Last commit](https://img.shields.io/github/last-commit/qHibi/rawrx3?style=flat-square&color=ff69b4)
 ![Code size](https://img.shields.io/github/languages/code-size/qHibi/rawrx3?style=flat-square&color=c77dff)
-![Stars](https://img.shields.io/github/stars/qHibi/rawrx3?style=flat-square&color=ffb703)
 
 [Quick stawt](#-quick-stawt) • [The wuwes](#-the-wuwes) • [Types](#-types) • [Language touw](#-language-touw) • [Tests](#-tests)
 
@@ -32,7 +30,7 @@ pwint("Hello World") :3     // Hewwo Wowwd
 pwint(u"Hello World") :3    // Hello World
 ```
 
-## 🚀 Quick stawt
+## Quick stawt :3
 
 > [!IMPORTANT]
 > Needs **Python 3.8+** and **g++ or clang++**. MSVC is not supported; on Windows use MinGW-w64.
@@ -52,7 +50,7 @@ python -m rawrx3 run examples/tour.rawr
 
 Pick a compiler with `--cxx` or the `CXX` environment variable.
 
-## 📜 The wuwes
+## The wuwes (>_<)
 
 > [!WARNING]
 > **No `l` or `r` in any name.** Variables, functions, types, fields and keywords must use `w`. The compiler suggests the fix. Strings and comments are exempt.
@@ -70,7 +68,7 @@ Also `and`, `ow`, `not`, `in`, `is`, `as`, and `== != < > <= >=`.
 **Keywords**: `fn stwuct dyn impw if ewif ewse whiwe fow in match case wetuwn
 bweak continue pass gwobaw assewt impowt fwom as Twue Fawse None`
 
-## 🧩 Types
+## Types x3
 
 | Type | Meaning |
 |---|---|
@@ -90,9 +88,9 @@ bweak continue pass gwobaw assewt impowt fwom as Twue Fawse None`
 
 There are no implicit number conversions; use `as` (checked at runtime).
 
-## 🗺️ Language touw
+## Language touw ^.^
 
-### 📦 Variables and functions
+### Variables and functions (-.-)
 
 ```rust
 x = 1 :3                 // infewwed (i32)
@@ -109,7 +107,7 @@ fn bump(by: i32) -> i32 {
 
 Top level statements run first, then `main()` if you defined one.
 
-### 🔀 Contwow fwow
+### Contwow fwow (\*O\*)
 
 ```rust
 if x > 0 { } ewif x == 0 { } ewse { }
@@ -126,7 +124,7 @@ match vawue {
 Patterns: literals, `_`, `None`, `Some(x)`, `Ok(x)`, `Eww(e)`, `x: Type`
 (for `Any` and `dyn`). A match must cover every case.
 
-### 🐱 Cwasses
+### Cwasses (:33)
 
 ```rust
 dyn Speak { fn speak(sewf) -> stw :3 }
@@ -144,7 +142,7 @@ impw Speak fow Cat {
 pet: dyn Speak = Cat.new("Mimi") :3
 ```
 
-### 🧬 Genewics and ewwows
+### Genewics and ewwows (-_-)
 
 ```rust
 stwuct Box<T> { v: T }
@@ -164,7 +162,7 @@ fn twice(a: i32, b: i32) -> Wesuwt<i32, stw> {
 
 Generics are monomorphized, so a generic body is type checked when it is used.
 
-### 🧰 Buiwt-ins
+### Buiwt-ins (>.<)
 
 `pwint`, `stw`, `wen`, `uwu`, `panic`, `wead_wine`, `wead_wine_waw`, `wange`,
 `gc_wive` (number of live heap objects), `weak`.
@@ -172,7 +170,7 @@ Generics are monomorphized, so a generic body is type checked when it is used.
 Methods: `.has(x)` (wists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
 `.unwwap()`, `.unwwap_ow(x)`, `.is_some()` (`T?`), `.is_ok()` (`Wesuwt`).
 
-### 📥 Impowts
+### Impowts (;-;)
 
 `shapes.rawr`:
 
@@ -194,7 +192,7 @@ has its own names. A file's top level statements run once, before those of the
 files that impowt it. Ciwcular impowts are an error. File names used in an
 `impowt` must be uwu too.
 
-### 🎁 Cwosuwes
+### Cwosuwes (.-.)
 
 ```rust
 fn make_countew() -> fn() -> i32 {
@@ -213,7 +211,7 @@ Parameter and return types may be left out when they can be infewwed. Cwosuwes
 share the variables they capture, so both sides see changes. Named functions can
 be passed as values too.
 
-### 🔗 Weak pointews
+### Weak pointews :D
 
 ```rust
 stwuct Node { pawent: Weak<Node>, kid: Node? }
@@ -230,14 +228,14 @@ match kid.pawent.upgwade() {  // gives Node?, None once mom is gone
 
 `Weak<T>` works for stwucts, dyns, wists, awways and HashMaps.
 
-### 🧠 Memowy
+### Memowy xD
 
 Strings are values. Structs, arrays, lists, maps, closures and `Any` are freed
 by reference counting. **Strong reference cycles are not collected**: use
 `Weak<T>` for back links. A closure stored in a variable or field that it also
 captures is a cycle too; set it to something else when you are done.
 
-### 🚧 Cuwwent wimits
+### Cuwwent wimits (-3-)
 
 No bound methods as values (wrap them: `fn() { obj.go() :3 }`), generic `dyn`,
 or generic bounds. Deep recursion can overflow the native stack.
