@@ -1,0 +1,391 @@
+"""Recursive descent parser. Nodes are tiny generic objects: Node(kind, pos, **fields)."""
+from .errors import RawrError
+from .lexer import lex
+
+
+class Node:
+    def __init__(self, kind, pos, **fields):
+        self.kind = kind
+        self.pos = pos
+        self.__dict__.update(fields)
+
+
+BINARY = [  # lowest precedence first
+    ("ow",),
+    ("and",),
+    ("==", "!=", "<", ">", "<=", ">=", "in", "is"),
+    ("pwus", "minus"),
+    ("muwtipwy", "divide", "moduwo"),
+]
+
+
+class Parser:
+    def __init__(self, source):
+        self.toks = lex(source)
+        self.i = 0
+        self.no_struct = False  # True while parsing `if x {` style headers
+
+    # ---- helpers
+    @property
+    def tok(self):
+        return self.toks[self.i]
+
+    def is_(self, value):
+        return self.tok.kind in ("op", "kw", "ident") and self.tok.value == value
+
+    def next(self):
+        t = self.tok
+        self.i += 1
+        return t
+
+    def eat(self, value):
+        if self.is_(value):
+            return self.next()
+
+    def expect(self, value):
+        if not self.is_(value):
+            self.fail(f"expected '{value}' but found '{self.tok.value}'")
+        return self.next()
+
+    def fail(self, msg):
+        raise RawrError(msg, self.tok.pos)
+
+    def name(self):
+        if self.tok.kind != "ident":
+            self.fail(f"expected a name but found '{self.tok.value}'")
+        return self.next().value
+
+    def end(self):
+        if not self.eat(":3"):
+            prev = self.toks[self.i - 1]
+            raise RawrError("missing ':3' at the end of this statement", prev.pos)
+
+    def comma_list(self, close, item):
+        items = []
+        while not self.eat(close):
+            items.append(item())
+            if not self.eat(","):
+                self.expect(close)
+                break
+        return items
+
+    # ---- types
+    def type_(self):
+        pos = self.tok.pos
+        if self.eat("["):
+            elem = self.type_()
+            self.expect(";")
+            if self.tok.kind != "int":
+                self.fail("awway size must be an integer")
+            size = self.next().value
+            self.expect("]")
+            node = Node("Type", pos, name="[]", args=[elem], size=size)
+        elif self.eat("dyn"):
+            node = Node("Type", pos, name="dyn", args=[], trait=self.name())
+        elif self.eat("None"):
+            node = Node("Type", pos, name="None", args=[])
+        else:
+            name = self.name()
+            args = []
+            if self.eat("<"):
+                args = self.comma_list(">", self.type_)
+            node = Node("Type", pos, name=name, args=args)
+        while self.eat("?"):
+            node = Node("Type", pos, name="?", args=[node])
+        return node
+
+    def type_params(self):
+        return self.comma_list(">", self.name) if self.eat("<") else []
+
+    # ---- items
+    def program(self):
+        items = []
+        while self.tok.kind != "eof":
+            if self.is_("fn"):
+                items.append(self.function())
+            elif self.is_("stwuct"):
+                items.append(self.struct())
+            elif self.is_("dyn") and [t.value for t in self.toks[self.i + 2:self.i + 3]] == ["{"]:
+                items.append(self.trait())
+            elif self.is_("impw"):
+                items.append(self.impl())
+            else:
+                items.append(self.statement())
+                continue
+            self.eat(":3")
+        return items
+
+    def signature(self):
+        pos = self.expect("fn").pos
+        name = self.name()
+        tparams = self.type_params()
+        self.expect("(")
+
+        def param():
+            ppos = self.tok.pos
+            pname = self.name()
+            ptype = None
+            if pname != "sewf":
+                self.expect(":")
+                ptype = self.type_()
+            return Node("Param", ppos, name=pname, type=ptype)
+
+        params = self.comma_list(")", param)
+        ret = self.type_() if self.eat("->") else None
+        return Node("Fn", pos, name=name, tparams=tparams, params=params, ret=ret, body=None)
+
+    def function(self):
+        fn = self.signature()
+        fn.body = self.block()
+        return fn
+
+    def struct(self):
+        pos = self.expect("stwuct").pos
+        name = self.name()
+        tparams = self.type_params()
+        self.expect("{")
+        fields = []
+        while not self.eat("}"):
+            fname = self.name()
+            self.expect(":")
+            fields.append((fname, self.type_()))
+            if not (self.eat(",") or self.eat(":3")) and not self.is_("}"):
+                self.fail("expected ',' or ':3' between fiewds")
+        return Node("Struct", pos, name=name, tparams=tparams, fields=fields)
+
+    def trait(self):
+        pos = self.expect("dyn").pos
+        name = self.name()
+        self.expect("{")
+        methods = []
+        while not self.eat("}"):
+            methods.append(self.signature())
+            self.end()
+        return Node("Trait", pos, name=name, methods=methods)
+
+    def impl(self):
+        pos = self.expect("impw").pos
+        tparams = self.type_params()
+        target, trait = self.type_(), None
+        if self.eat("fow"):
+            trait, target = target.name, self.type_()
+        self.expect("{")
+        methods = []
+        while not self.eat("}"):
+            methods.append(self.function())
+            self.eat(":3")
+        return Node("Impl", pos, tparams=tparams, target=target, trait=trait, methods=methods)
+
+    # ---- statements
+    def block(self):
+        self.expect("{")
+        old, self.no_struct = self.no_struct, False
+        stmts = []
+        while not self.eat("}"):
+            if self.tok.kind == "eof":
+                self.fail("missing '}'")
+            stmts.append(self.statement())
+        self.no_struct = old
+        return stmts
+
+    def header(self):
+        old, self.no_struct = self.no_struct, True
+        expr = self.expr()
+        self.no_struct = old
+        return expr
+
+    def statement(self):
+        t = self.tok
+        pos = t.pos
+        if t.value in ("fn", "stwuct", "impw") and t.kind == "kw":
+            self.fail(f"'{t.value}' is only allowed at the top level")
+        if self.is_("{"):
+            node = Node("Block", pos, body=self.block())
+        elif self.eat("if"):
+            arms = [(self.header(), self.block())]
+            while self.eat("ewif"):
+                arms.append((self.header(), self.block()))
+            other = self.block() if self.eat("ewse") else None
+            node = Node("If", pos, arms=arms, other=other)
+        elif self.eat("whiwe"):
+            node = Node("While", pos, cond=self.header(), body=self.block())
+        elif self.eat("fow"):
+            var = self.name()
+            self.expect("in")
+            node = Node("For", pos, var=var, iter=self.header(), body=self.block())
+        elif self.eat("match"):
+            node = self.match(pos)
+        else:
+            node = self.simple()
+            self.end()
+            return node
+        self.eat(":3")  # optional after a block
+        return node
+
+    def simple(self):
+        pos = self.tok.pos
+        if self.eat("wetuwn"):
+            value = None if self.is_(":3") else self.expr()
+            return Node("Return", pos, value=value)
+        if self.is_("bweak") or self.is_("continue") or self.is_("pass"):
+            return Node(self.next().value.title(), pos)
+        if self.eat("gwobaw"):
+            names = [self.name()]
+            while self.eat(","):
+                names.append(self.name())
+            return Node("Global", pos, names=names)
+        if self.eat("assewt"):
+            cond = self.expr()
+            msg = self.expr() if self.eat(",") else None
+            return Node("Assert", pos, cond=cond, msg=msg)
+        if self.tok.kind == "ident" and self.toks[self.i + 1].value == ":":
+            name = self.name()
+            self.expect(":")
+            type_ = None if self.is_("=") else self.type_()
+            self.expect("=")
+            return Node("Declare", pos, name=name, type=type_, value=self.expr())
+        expr = self.expr()
+        if self.eat("="):
+            if expr.kind not in ("Name", "Field", "Index"):
+                raise RawrError("you can't assign to that", expr.pos)
+            return Node("Assign", pos, target=expr, value=self.expr())
+        return Node("ExprStmt", pos, expr=expr)
+
+    def match(self, pos):
+        subject = self.header()
+        self.expect("{")
+        arms = []
+        while not self.eat("}"):
+            self.expect("case")
+            pattern = self.pattern()
+            self.expect("=>")
+            body = self.block() if self.is_("{") else [self.statement()]
+            self.eat(":3")
+            arms.append((pattern, body))
+        return Node("Match", pos, subject=subject, arms=arms)
+
+    def pattern(self):
+        pos = self.tok.pos
+        if self.eat("None"):
+            return Node("PNone", pos)
+        if self.tok.kind == "ident":
+            name = self.name()
+            if name == "_":
+                return Node("PWild", pos)
+            if name in ("Some", "Ok", "Eww"):
+                self.expect("(")
+                bind = self.name()
+                self.expect(")")
+                return Node("P" + name, pos, bind=bind)
+            self.expect(":")  # `case x: i32` for Any
+            return Node("PType", pos, bind=name, type=self.type_())
+        return Node("PLit", pos, value=self.unary())
+
+    # ---- expressions
+    def expr(self, level=0):
+        if level == len(BINARY):
+            return self.cast()
+        if level == 2 and self.is_("not"):
+            pos = self.next().pos
+            return Node("Unary", pos, op="not", value=self.expr(level))
+        left = self.expr(level + 1)
+        while self.tok.kind in ("op", "kw", "ident") and self.tok.value in BINARY[level]:
+            op = self.next()
+            if op.value == "is":
+                negate = bool(self.eat("not"))
+                left = Node("Is", op.pos, value=left, type=self.type_(), negate=negate)
+            else:
+                left = Node("Binary", op.pos, op=op.value, left=left, right=self.expr(level + 1))
+        return left
+
+    def cast(self):
+        node = self.unary()
+        while self.is_("as"):
+            pos = self.next().pos
+            node = Node("Cast", pos, value=node, type=self.type_())
+        return node
+
+    def unary(self):
+        if self.is_("minus"):
+            pos = self.next().pos
+            return Node("Unary", pos, op="minus", value=self.unary())
+        return self.postfix()
+
+    def args(self, close):
+        old, self.no_struct = self.no_struct, False
+        items = self.comma_list(close, self.expr)
+        self.no_struct = old
+        return items
+
+    def postfix(self):
+        node = self.primary()
+        while True:
+            pos = self.tok.pos
+            if self.eat("("):
+                node = Node("Call", node.pos, func=node, args=self.args(")"))
+            elif self.eat("["):
+                old, self.no_struct = self.no_struct, False
+                node = Node("Index", pos, value=node, index=self.expr())
+                self.no_struct = old
+                self.expect("]")
+            elif self.eat("."):
+                node = Node("Field", pos, value=node, name=self.name())
+            elif self.eat("?"):
+                node = Node("Try", pos, value=node)
+            else:
+                return node
+
+    def primary(self):
+        t = self.tok
+        pos = t.pos
+        if t.kind in ("int", "float", "str"):
+            self.next()
+            return Node(t.kind.title(), pos, value=t.value)
+        if self.is_("Twue") or self.is_("Fawse"):
+            return Node("Bool", pos, value=self.next().value == "Twue")
+        if self.eat("None"):
+            return Node("NoneLit", pos)
+        if t.kind == "ident":
+            name = self.name()
+            if self.is_("{") and not self.no_struct:
+                self.next()
+
+                def field():
+                    fname = self.name()
+                    self.expect(":")
+                    return fname, self.expr()
+
+                return Node("StructLit", pos, name=name, fields=self.comma_list("}", field))
+            return Node("Name", pos, name=name)
+        if self.eat("("):
+            old, self.no_struct = self.no_struct, False
+            node = self.expr()
+            self.no_struct = old
+            self.expect(")")
+            return node
+        if self.eat("["):
+            if self.eat("]"):
+                return Node("ListLit", pos, items=[])
+            first = self.expr()
+            if self.eat(";"):
+                count = self.expr()
+                self.expect("]")
+                return Node("RepeatLit", pos, value=first, count=count)
+            items = [first]
+            if self.eat(","):
+                items += self.args("]")
+            else:
+                self.expect("]")
+            return Node("ListLit", pos, items=items)
+        if self.eat("{"):
+            def pair():
+                key = self.expr()
+                self.expect(":")
+                return key, self.expr()
+
+            return Node("MapLit", pos, pairs=self.comma_list("}", pair))
+        self.fail(f"expected an expwession but found '{t.value}'")
+
+
+def parse(source):
+    return Parser(source).program()

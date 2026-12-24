@@ -1,0 +1,216 @@
+// rawrx3 runtime: reference counting GC, checked math, containers. :3
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace rawr {
+
+[[noreturn]] inline void panic(const std::string& msg) {
+    std::cout.flush();
+    std::fprintf(stderr, "panic >w< : %s\n", msg.c_str());
+    std::exit(101);
+}
+
+// ---------------------------------------------------------------- GC
+struct Obj {
+    std::size_t rc = 0;
+    static long long& live() { static long long n = 0; return n; }
+    Obj() { ++live(); }
+    Obj(const Obj&) = delete;
+    virtual ~Obj() { --live(); }
+};
+
+template <class T>
+struct Rc {
+    T* p = nullptr;
+    Rc() = default;
+    explicit Rc(T* ptr) : p(ptr) { inc(); }
+    Rc(const Rc& o) : p(o.p) { inc(); }
+    Rc(Rc&& o) noexcept : p(o.p) { o.p = nullptr; }
+    Rc& operator=(Rc o) noexcept { std::swap(p, o.p); return *this; }
+    ~Rc() { if (p && --static_cast<Obj*>(p)->rc == 0) delete static_cast<Obj*>(p); }
+    T* operator->() const { if (!p) panic("used befowe initiawized"); return p; }
+    bool operator==(const Rc& o) const { return p == o.p; }
+private:
+    void inc() { if (p) ++static_cast<Obj*>(p)->rc; }
+};
+
+// ---------------------------------------------------------------- null + results
+template <class T>
+struct Opt {
+    bool has = false;
+    T v{};
+    static Opt some(T x) { Opt o; o.has = true; o.v = std::move(x); return o; }
+    bool operator==(const Opt& o) const { return has == o.has && (!has || v == o.v); }
+    T get() const { if (!has) panic("unwwapped a None vawue"); return v; }
+};
+
+template <class T, class E>
+struct Res {
+    bool is_ok = false;
+    T v{};
+    E e{};
+    static Res ok(T x) { Res r; r.is_ok = true; r.v = std::move(x); return r; }
+    static Res err(E x) { Res r; r.e = std::move(x); return r; }
+};
+
+// ---------------------------------------------------------------- integers
+template <class T> constexpr bool is_neg(T x) {
+    if constexpr (T(-1) < T(0)) return x < T(0);
+    else return false;
+}
+template <class T> T add(T a, T b) { T r; if (__builtin_add_overflow(a, b, &r)) panic("integew ovewfwow"); return r; }
+template <class T> T sub(T a, T b) { T r; if (__builtin_sub_overflow(a, b, &r)) panic("integew ovewfwow"); return r; }
+template <class T> T mul(T a, T b) { T r; if (__builtin_mul_overflow(a, b, &r)) panic("integew ovewfwow"); return r; }
+template <class T> void check_div(T a, T b) {
+    if (b == T(0)) panic("divided by zewo");
+    if constexpr (T(-1) < T(0)) {
+        T unused;
+        if (b == T(-1) && __builtin_sub_overflow(T(0), a, &unused)) panic("integew ovewfwow");
+    }
+}
+template <class T> T div(T a, T b) { check_div(a, b); return static_cast<T>(a / b); }
+template <class T> T mod(T a, T b) { check_div(a, b); return static_cast<T>(a % b); }
+
+template <class D, class S> D cast(S s) {
+    if constexpr (std::is_floating_point_v<D>) {
+        return static_cast<D>(s);
+    } else if constexpr (std::is_floating_point_v<S>) {
+        const bool sign = D(-1) < D(0);
+        const long double top = std::ldexp(1.0L, int(sizeof(D) * 8) - (sign ? 1 : 0));
+        const long double t = std::trunc(static_cast<long double>(s));
+        if (!(t >= (sign ? -top : 0.0L) && t < top)) panic("numbew does not fit in the tawget type");
+        return static_cast<D>(t);
+    } else {
+        D d = static_cast<D>(s);
+        if (static_cast<S>(d) != s || is_neg(d) != is_neg(s)) panic("numbew does not fit in the tawget type");
+        return d;
+    }
+}
+
+// ---------------------------------------------------------------- to string
+struct Unit {};
+inline int& show_depth() { static int d = 0; return d; }
+
+inline std::string str(const std::string& s) { return s; }
+inline std::string str(bool b) { return b ? "Twue" : "Fawse"; }
+inline std::string str(float f) { char b[64]; std::snprintf(b, sizeof b, "%g", double(f)); return b; }
+inline std::string str(double f) { char b[64]; std::snprintf(b, sizeof b, "%.15g", f); return b; }
+inline std::string str_u128(unsigned __int128 x, bool negative) {
+    std::string out;
+    do { out.insert(out.begin(), char('0' + int(x % 10))); x /= 10; } while (x);
+    return negative ? "-" + out : out;
+}
+template <class T, std::enable_if_t<std::is_same_v<T, __int128> || std::is_same_v<T, unsigned __int128> ||
+                                    (std::is_integral_v<T> && !std::is_same_v<T, bool>), int> = 0>
+std::string str(T x) {
+    bool n = is_neg(x);
+    unsigned __int128 u = static_cast<unsigned __int128>(x);
+    return str_u128(n ? static_cast<unsigned __int128>(0) - u : u, n);
+}
+template <class T> std::string str(const Rc<T>& r) {
+    if (!r.p) return "None";
+    if (show_depth() > 8) return "...";
+    ++show_depth();
+    std::string s = r.p->show();
+    --show_depth();
+    return s;
+}
+template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "None"; }
+template <class T, class E> std::string str(const Res<T, E>& r) {
+    return r.is_ok ? "Ok(" + str(r.v) + ")" : "Eww(" + str(r.e) + ")";
+}
+
+// ---------------------------------------------------------------- strings
+inline long long wen(const std::string& s) {  // counts UTF-8 code points
+    long long n = 0;
+    for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n;
+    return n;
+}
+inline std::string uwu(std::string s) {
+    for (char& c : s) { if (c == 'r' || c == 'l') c = 'w'; else if (c == 'R' || c == 'L') c = 'W'; }
+    return s;
+}
+inline std::string wead_wine() { std::string s; std::getline(std::cin, s); return s; }
+
+// ---------------------------------------------------------------- Any
+struct AnyBox : Obj { virtual std::string show() const = 0; };
+template <class T> struct Boxed : AnyBox {
+    T v;
+    explicit Boxed(T x) : v(std::move(x)) {}
+    std::string show() const override { return str(v); }
+};
+using Any = Rc<AnyBox>;
+template <class T> Any to_any(T v) { return Any(new Boxed<T>(std::move(v))); }
+template <class T> bool any_is(const Any& a) { return dynamic_cast<Boxed<T>*>(a.p) != nullptr; }
+template <class T> T any_get(const Any& a) {
+    if (!any_is<T>(a)) panic("Any howds a diffewent type");
+    return static_cast<Boxed<T>*>(a.p)->v;
+}
+
+// ---------------------------------------------------------------- fixed size containers
+template <class T, long long N = -1> struct List : Obj {  // Wist<T> (N = -1) and [T; N]
+    std::vector<T> items;
+    List() = default;
+    explicit List(std::vector<T> v) : items(std::move(v)) {}
+    template <class I> std::size_t at(I i) const {
+        if (is_neg(i) || static_cast<unsigned __int128>(i) >= items.size())
+            panic("index " + str(i) + " is out of bounds (wen " + str(items.size()) + ")");
+        return static_cast<std::size_t>(i);
+    }
+    bool has(const T& x) const { for (const auto& y : items) if (y == x) return true; return false; }
+    std::string show() const {
+        std::string s = "[";
+        for (std::size_t i = 0; i < items.size(); ++i) s += (i ? ", " : "") + str(T(items[i]));
+        return s + "]";
+    }
+};
+template <class T, long long N = -1> Rc<List<T, N>> repeat(const T& v, long long n) {
+    if (n < 0) panic("negative wength");
+    return Rc<List<T, N>>(new List<T, N>(std::vector<T>(static_cast<std::size_t>(n), v)));
+}
+
+template <class K> struct Hash {
+    std::size_t operator()(const K& k) const {
+        if constexpr (std::is_same_v<K, std::string>) return std::hash<std::string>()(k);
+        else return std::hash<unsigned long long>()(static_cast<unsigned long long>(k));
+    }
+};
+
+template <class K, class V> struct Map : Obj {  // fixed key set, insertion ordered
+    std::vector<K> keys;
+    std::vector<V> vals;
+    std::unordered_map<K, std::size_t, Hash<K>> index;
+    void init(const K& k, const V& v) {
+        auto it = index.find(k);
+        if (it != index.end()) { vals[it->second] = v; return; }
+        index.emplace(k, keys.size());
+        keys.push_back(k);
+        vals.push_back(v);
+    }
+    bool has(const K& k) const { return index.count(k) != 0; }
+    std::size_t at(const K& k) const {
+        auto it = index.find(k);
+        if (it == index.end()) panic("key " + str(k) + " is not in the HashMap");
+        return it->second;
+    }
+    Opt<V> get(const K& k) const {
+        auto it = index.find(k);
+        return it == index.end() ? Opt<V>() : Opt<V>::some(vals[it->second]);
+    }
+    std::string show() const {
+        std::string s = "{";
+        for (std::size_t i = 0; i < keys.size(); ++i) s += (i ? ", " : "") + str(keys[i]) + ": " + str(V(vals[i]));
+        return s + "}";
+    }
+};
+
+}  // namespace rawr

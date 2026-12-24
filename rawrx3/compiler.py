@@ -1,0 +1,1201 @@
+"""Type checks a rawrx3 program and emits C++17.
+
+Checking and code generation happen in one pass. Generics are monomorphized:
+every concrete instantiation is checked and emitted as its own C++ function or
+struct. Every sub-expression is stored in a temporary, so evaluation order is
+always left to right (C++ alone does not promise that).
+"""
+import os
+
+from .errors import RawrError
+from .parser import Node, parse
+from .types import (ANY, BOOW, F64, I32, INT_RE, NULL, STW, VOID, Type, comparable,
+                    int_range, is_float, is_int, is_num)
+
+LIMIT = 100  # max generic instantiations, guards against infinite recursion
+BUILTINS = {"pwint", "stw", "wen", "panic", "Some", "Ok", "Eww", "wead_wine",
+            "wead_wine_waw", "uwu", "gc_wive", "wange"}
+BUILTIN_TYPES = {"boow", "stw", "f32", "f64", "Any", "auto", "Wist", "HashMap",
+                 "Wesuwt", "Sewf"}
+
+
+def err(msg, node):
+    raise RawrError(msg, node.pos if node is not None else None)
+
+
+def cstring(text):
+    data = text.encode("utf-8", "surrogatepass")
+    out = "".join(chr(b) if 32 <= b < 127 and b not in (34, 92, 63) else f"\\{b:03o}" for b in data)
+    return f'std::string("{out}", {len(data)})'
+
+
+class Struct:
+    def __init__(self, t, cname, decl):
+        self.type, self.cname, self.decl = t, cname, decl
+        self.fields = {}
+        self.methods = {}  # name -> (fn node, type env)
+        self.traits = []
+        self.sigs = {}     # name -> (cname, param types, return type)
+
+
+class Ctx:
+    """State of the function currently being compiled."""
+
+    def __init__(self, env, ret, scope, top=False):
+        self.env, self.ret, self.top = env, ret, top
+        self.scopes = [scope]
+        self.lines = []
+        self.writable = set()  # names declared with gwobaw
+        self.loops = 0
+
+
+class Compiler:
+    def __init__(self, items):
+        self.fns, self.structs, self.traits, self.impls = {}, {}, {}, {}
+        self.top = []
+        self.counter = 0
+        self.globals = {}
+        self.struct_insts, self.fn_insts = {}, {}
+        self.jobs, self.pending = [], []
+        self.trait_sigs = {}
+        self.out_protos, self.out_funcs, self.out_globals = [], [], []
+        self.collect(items)
+
+    def fresh(self, base="t"):
+        self.counter += 1
+        return f"{base}_{self.counter}"
+
+    def emit(self, line):
+        self.ctx.lines.append(line)
+
+    def tmp(self, t, code):
+        name = self.fresh()
+        self.emit(f"{self.cpp(t)} {name} = {code};")
+        return name
+
+    # ================================================== declarations
+    def collect(self, items):
+        names = set()
+        for item in items:
+            table = {"Fn": self.fns, "Struct": self.structs, "Trait": self.traits}.get(item.kind)
+            if table is not None:
+                if item.name in names:
+                    err(f"'{item.name}' is defined twice", item)
+                if item.name in BUILTINS | BUILTIN_TYPES or INT_RE.match(item.name):
+                    err(f"'{item.name}' is a buiwt-in name", item)
+                names.add(item.name)
+                table[item.name] = item
+            elif item.kind == "Impl":
+                self.impls.setdefault(item.target.name, []).append(item)
+            else:
+                self.top.append(item)
+        for name, impls in self.impls.items():
+            if name not in self.structs:
+                err(f"no stwuct named '{name}'", impls[0])
+            decl, seen, implemented = self.structs[name], {f for f, _ in self.structs[name].fields}, set()
+            for impl in impls:
+                args = [a.name for a in impl.target.args]
+                if (len(args) != len(decl.tparams) or sorted(args) != sorted(impl.tparams)
+                        or len(set(args)) != len(args)):
+                    err(f"write it like 'impw<T> {name}<T>' with one pawameter per stwuct pawameter", impl)
+                for m in impl.methods:
+                    if m.name in seen:
+                        err(f"'{name}' alweady has a membew named '{m.name}'", m)
+                    seen.add(m.name)
+                if impl.trait:
+                    if impl.trait not in self.traits:
+                        err(f"no dyn named '{impl.trait}'", impl)
+                    if impl.trait in implemented:
+                        err(f"'{impl.trait}' is implemented twice", impl)
+                    implemented.add(impl.trait)
+                    if any(m.tparams or any(p.type and p.type.name == "auto" for p in m.params)
+                           for m in impl.methods):
+                        err("dyn methods can't be genewic", impl)
+                    wanted = {m.name for m in self.traits[impl.trait].methods}
+                    got = {m.name for m in impl.methods}
+                    if wanted != got:
+                        err(f"impw of '{impl.trait}' must define exactwy: {', '.join(sorted(wanted))}", impl)
+
+    # ================================================== types
+    def resolve(self, node, env, allow_void=False):
+        name, args = node.name, node.args
+
+        def sub():
+            return tuple(self.resolve(a, env) for a in args)
+
+        def arity(n):
+            if len(args) != n:
+                err(f"'{name}' takes {n} type pawameter(s)", node)
+
+        if name == "None":
+            if not allow_void:
+                err("'None' is only a type as a wetuwn type; use 'T?' for nuwwabwe values", node)
+            return VOID
+        if name == "?":
+            inner = sub()[0]
+            return inner if inner.name == "opt" else Type("opt", (inner,))
+        if name == "[]":
+            return Type("arr", sub(), node.size)
+        if name == "dyn":
+            if node.trait not in self.traits:
+                err(f"no dyn named '{node.trait}'", node)
+            return Type("dyn", (), node.trait)
+        if name in env:
+            arity(0)
+            return env[name]
+        if INT_RE.match(name) or name in ("boow", "stw", "f32", "f64", "Any"):
+            arity(0)
+            return Type(name)
+        if name == "Wist":
+            arity(1)
+            return Type("wist", sub())
+        if name == "HashMap":
+            arity(2)
+            key, val = sub()
+            if not (is_int(key) or key in (STW, BOOW)):
+                err("HashMap keys must be integews, stw or boow", node)
+            return Type("map", (key, val))
+        if name == "Wesuwt":
+            arity(2)
+            return Type("wesuwt", sub())
+        if name in self.structs:
+            arity(len(self.structs[name].tparams))
+            return self.struct_type(name, sub(), node)
+        if name == "auto":
+            err("'auto' only wowks for vawiabwes and pawameters", node)
+        err(f"unknown type '{name}'", node)
+
+    def struct_type(self, name, targs, node):
+        t = Type("struct", targs, name)
+        if t in self.struct_insts:
+            return t
+        if len(self.struct_insts) >= LIMIT:
+            err("too many genewic instantiations (is a type wecursing fowevew?)", node)
+        decl = self.structs[name]
+        info = self.struct_insts[t] = Struct(t, self.fresh("S_" + name), decl)
+        env = dict(zip(decl.tparams, targs))
+        env["Sewf"] = t
+        for fname, ftype in decl.fields:
+            if fname in info.fields:
+                err(f"fiewd '{fname}' is defined twice", decl)
+            info.fields[fname] = self.resolve(ftype, env)
+        for impl in self.impls.get(name, []):
+            ienv = {a.name: targ for a, targ in zip(impl.target.args, targs)}
+            ienv["Sewf"] = t
+            if impl.trait:
+                info.traits.append(impl.trait)
+            for m in impl.methods:
+                info.methods[m.name] = (m, ienv)
+                if not m.tparams:
+                    self.pending.append((t, m.name))
+        return t
+
+    def cpp(self, t):
+        n = t.name
+        if is_int(t):
+            bits = n[1:]
+            if bits == "128":
+                return ("unsigned " if n[0] == "u" else "") + "__int128"
+            return f"{'u' if n[0] == 'u' else ''}int{bits}_t"
+        simple = {"f32": "float", "f64": "double", "boow": "bool", "stw": "std::string",
+                  "void": "void", "Any": "rawr::Any"}
+        if n in simple:
+            return simple[n]
+        a = [self.cpp(x) for x in t.args]
+        if n == "opt":
+            return f"rawr::Opt<{a[0]}>"
+        if n == "wesuwt":
+            return f"rawr::Res<{a[0]}, {a[1]}>"
+        if n in ("wist", "arr", "map"):
+            return f"rawr::Rc<{self.container(t)}>"
+        if n == "struct":
+            return f"rawr::Rc<{self.struct_insts[t].cname}>"
+        if n == "dyn":
+            return f"rawr::Rc<I_{t.extra}>"
+        raise RawrError(f"cannot use type {t} here")
+
+    def container(self, t):
+        a = [self.cpp(x) for x in t.args]
+        if t.name == "map":
+            return f"rawr::Map<{a[0]}, {a[1]}>"
+        return f"rawr::List<{a[0]}{f', {t.extra}' if t.name == 'arr' else ''}>"
+
+    def coerce(self, t, v, want, node):
+        """Implicit conversions: T -> T?, T -> Any, stwuct -> dyn."""
+        if t == want:
+            return v
+        if t == VOID:
+            err("this expwession has no vawue", node)
+        if want.name == "opt":
+            if t == NULL:
+                return f"{self.cpp(want)}()"
+            return f"{self.cpp(want)}::some({self.coerce(t, v, want.args[0], node)})"
+        if want == ANY and t != NULL:
+            return f"rawr::to_any<{self.cpp(t)}>({v})"
+        if want.name == "dyn" and t.name == "struct" and want.extra in self.struct_insts[t].traits:
+            return f"{self.cpp(want)}(static_cast<I_{want.extra}*>({v}.p))"
+        err(f"type mismatch: expected {want}, found {t}", node)
+
+    def value(self, node, want):
+        t, v = self.expr(node, want)
+        return self.coerce(t, v, want, node)
+
+    def cond(self, node):
+        t, v = self.expr(node, BOOW)
+        if t != BOOW:
+            err(f"condition must be boow, found {t}", node)
+        return v
+
+    # ================================================== generics
+    def unify(self, tnode, t, env, tparams):
+        """Bind type parameters by matching a written type against a concrete one."""
+        name = tnode.name
+        if name in tparams:
+            if name not in env and t not in (NULL, VOID):
+                env[name] = t
+            return
+        if name == "?":
+            self.unify(tnode.args[0], t.args[0] if t.name == "opt" else t, env, tparams)
+            return
+        kind = {"Wist": "wist", "[]": "arr", "HashMap": "map", "Wesuwt": "wesuwt"}.get(name)
+        if t.name == kind or (t.name == "struct" and t.extra == name):
+            for a, x in zip(tnode.args, t.args):
+                self.unify(a, x, env, tparams)
+
+    def mentions(self, tnode, names):
+        return tnode.name in names or any(self.mentions(a, names) for a in tnode.args)
+
+    def infer(self, pairs, env, tparams):
+        """pairs: [(type node, expr node)]. Returns [(type, value)] and fills env.
+        Literals go last so that they adapt to the other arguments."""
+        def literal(e):
+            return e.kind in ("Int", "Float") or (e.kind == "Unary" and literal(e.value))
+
+        results = [None] * len(pairs)
+        for i in sorted(range(len(pairs)), key=lambda i: literal(pairs[i][1])):
+            tnode, e = pairs[i]
+            unbound = [p for p in tparams if p not in env]
+            if self.mentions(tnode, unbound):
+                t, v = self.expr(e, None)
+                self.unify(tnode, t, env, tparams)
+                if not self.mentions(tnode, [p for p in tparams if p not in env]):
+                    want = self.resolve(tnode, env)
+                    t, v = want, self.coerce(t, v, want, e)
+            else:
+                want = self.resolve(tnode, env)
+                t, v = want, self.value(e, want)
+            results[i] = (t, v)
+        return results
+
+    def instantiate(self, fn, env, cbase, key, node=None):
+        """Resolve a concrete function signature and queue its body."""
+        if key in self.fn_insts:
+            return self.fn_insts[key]
+        if len(self.fn_insts) >= LIMIT:
+            err("too many genewic instantiations", node or fn)
+        params = []
+        for p in fn.params:
+            if p.name == "sewf":
+                if "Sewf" not in env or p is not fn.params[0]:
+                    err("'sewf' must be the first pawameter of a method", p)
+                params.append(env["Sewf"])
+            else:
+                params.append(self.resolve(p.type, env))
+        ret = self.resolve(fn.ret, env, allow_void=True) if fn.ret else VOID
+        sig = self.fn_insts[key] = (self.fresh(cbase), params, ret)
+        self.jobs.append((fn, env, sig))
+        return sig
+
+    def generic_params(self, fn):
+        """`x: auto` parameters are hidden type parameters."""
+        tparams = list(fn.tparams)
+        for i, p in enumerate(fn.params):
+            if p.type is not None and p.type.name == "auto":
+                p.type = Node("Type", p.pos, name=f"__auto{i}", args=[])
+            if p.type is not None and p.type.name == f"__auto{i}":
+                tparams.append(p.type.name)
+        return tparams
+
+    def call(self, fn, env, cbase, keybase, args, node, expected, receiver=None):
+        tparams = self.generic_params(fn)
+        params = fn.params[1:] if receiver else fn.params
+        if receiver is None and params and params[0].name == "sewf":
+            err(f"'{fn.name}' is a method, call it on a vawue", node)
+        if len(args) != len(params):
+            err(f"'{fn.name}' takes {len(params)} awgument(s), got {len(args)}", node)
+        env = dict(env)
+        for name in tparams:
+            env.pop(name, None)
+        results = self.infer([(p.type, a) for p, a in zip(params, args)], env, tparams)
+        if expected is not None and fn.ret is not None:
+            self.unify(fn.ret, expected, env, tparams)
+        missing = [p for p in tparams if p not in env]
+        if missing:
+            err(f"can't infew type pawameter '{missing[0]}' of '{fn.name}'", node)
+        key = keybase + tuple(env[p] for p in tparams)
+        cname, ptypes, ret = self.instantiate(fn, env, cbase, key, node)
+        values = [receiver] if receiver else []
+        for (t, v), want, a in zip(results, ptypes[len(values):], args):
+            values.append(self.coerce(t, v, want, a))
+        return self.result(ret, f"{cname}({', '.join(values)})")
+
+    def result(self, t, code):
+        if t == VOID:
+            self.emit(code + ";")
+            return VOID, ""
+        return t, self.tmp(t, code)
+
+    def method_sig(self, info, name):
+        if name not in info.sigs:
+            fn, env = info.methods[name]
+            sig = self.instantiate(fn, env, f"f_{info.type.extra}_{name}", ("m", info.type, name))
+            info.sigs[name] = sig
+            for trait in info.traits:
+                if name in self.trait_sig(trait):
+                    params, ret = self.trait_sig(trait)[name]
+                    if not fn.params or fn.params[0].name != "sewf" or sig[1][1:] != params or sig[2] != ret:
+                        err(f"signatuwe of '{name}' does not match dyn {trait}", fn)
+        return info.sigs[name]
+
+    def trait_sig(self, name):
+        if name not in self.trait_sigs:
+            sigs = self.trait_sigs[name] = {}
+            for m in self.traits[name].methods:
+                if m.tparams or not m.params or m.params[0].name != "sewf":
+                    err("dyn methods take 'sewf' fiwst and can't be genewic", m)
+                params = [self.resolve(p.type, {}) for p in m.params[1:]]
+                sigs[m.name] = (params, self.resolve(m.ret, {}, allow_void=True) if m.ret else VOID)
+        return self.trait_sigs[name]
+
+    # ================================================== variables
+    def lookup(self, name, node):
+        for scope in reversed(self.ctx.scopes):
+            if name in scope:
+                return scope[name], False
+        if name in self.globals:
+            return self.globals[name], True
+        err(f"unknown vawiabwe '{name}'", node)
+
+    def exists(self, name):
+        return name in self.globals or any(name in s for s in self.ctx.scopes)
+
+    def declare(self, name, t, value, node, hoist=True):
+        scope = self.ctx.scopes[-1]
+        if name in scope:
+            err(f"'{name}' is alweady decwawed here", node)
+        if name in BUILTINS or name in self.fns or name in self.structs or name == "sewf":
+            err(f"'{name}' is alweady taken", node)
+        if t in (VOID, NULL):
+            err("can't infew a type fow this, wwite one like 'x: i32? = None :3'", node)
+        cname = self.fresh("v_" + name)
+        scope[name] = (t, cname)
+        if scope is self.globals:
+            self.out_globals.append(f"static {self.cpp(t)} {cname};")
+            self.emit(f"{cname} = {value};")
+        elif hoist:
+            self.hoisted.append(f"{self.cpp(t)} {cname}{{}};")
+            self.emit(f"{cname} = {value};")
+        else:
+            self.emit(f"{self.cpp(t)} {cname} = {value};")
+
+    # ================================================== statements
+    def block(self, stmts, names=None):
+        self.ctx.scopes.append({})
+        for name, t, value, node in names or []:
+            self.declare(name, t, value, node, hoist=False)
+        for s in stmts:
+            self.stmt(s)
+        self.ctx.scopes.pop()
+
+    def stmt(self, s):
+        """Each statement gets its own C++ scope, so temporaries drop their
+        references right away. Variables it declares are hoisted out of it."""
+        outer, self.hoisted = getattr(self, "hoisted", []), []
+        start = len(self.ctx.lines)
+        getattr(self, "s_" + s.kind)(s)
+        self.ctx.lines[start:] = self.hoisted + ["{"] + self.ctx.lines[start:] + ["}"]
+        self.hoisted = outer
+
+    def s_Declare(self, s):
+        if s.type is None or s.type.name == "auto":
+            t, v = self.expr(s.value, None)
+        else:
+            t = self.resolve(s.type, self.ctx.env)
+            v = self.value(s.value, t)
+        self.declare(s.name, t, v, s)
+
+    def s_Assign(self, s):
+        target = s.target
+        if target.kind == "Name":
+            if not self.exists(target.name):
+                t, v = self.expr(s.value, None)
+                return self.declare(target.name, t, v, s)
+            (t, cname), is_global = self.lookup(target.name, target)
+            if is_global and not self.ctx.top and target.name not in self.ctx.writable:
+                err(f"wwite 'gwobaw {target.name} :3' befowe changing a gwobaw", s)
+            self.emit(f"{cname} = {self.value(s.value, t)};")
+            return
+        t, place = self.place(target)
+        v = self.value(s.value, t)
+        self.emit(f"{place} = {v};")
+
+    def place(self, node):
+        """An assignable field or element. Evaluates the container first."""
+        ot, ov = self.expr(node.value, None)
+        if node.kind == "Field":
+            if ot.name != "struct" or node.name not in self.struct_insts[ot].fields:
+                err(f"{ot} has no fiewd '{node.name}'", node)
+            return self.struct_insts[ot].fields[node.name], f"{ov}->m_{node.name}"
+        if ot.name in ("wist", "arr"):
+            it, iv = self.expr(node.index, I32)
+            if not is_int(it):
+                err("index must be an integew", node.index)
+            i = self.tmp(Type("u64"), f"{ov}->at({iv})")
+            return ot.args[0], f"{ov}->items[{i}]"
+        if ot.name == "map":
+            key = self.value(node.index, ot.args[0])
+            i = self.tmp(Type("u64"), f"{ov}->at({key})")
+            return ot.args[1], f"{ov}->vals[{i}]"
+        err(f"{ot} can't be indexed", node)
+
+    def s_ExprStmt(self, s):
+        t, v = self.expr(s.expr, None)
+        if t != VOID:
+            if t.name == "wesuwt":
+                err("this Wesuwt is ignowed; match it, use '?', or assign it", s)
+            self.emit(f"(void){v};")
+
+    def s_Return(self, s):
+        if self.ctx.top:
+            err("'wetuwn' outside of a function", s)
+        if s.value is None:
+            if self.ctx.ret != VOID:
+                err(f"this function must wetuwn {self.ctx.ret}", s)
+            self.emit("return;")
+            return
+        if self.ctx.ret == VOID:
+            err("this function has no wetuwn type", s)
+        self.emit(f"return {self.value(s.value, self.ctx.ret)};")
+
+    def s_Global(self, s):
+        for name in s.names:
+            if name not in self.globals:
+                err(f"no gwobaw named '{name}'", s)
+            if name in self.ctx.scopes[-1] and not self.ctx.top:
+                err(f"'{name}' is alweady a local vawiabwe", s)
+            self.ctx.writable.add(name)
+
+    def s_Pass(self, s):
+        pass
+
+    def s_Bweak(self, s):
+        if not self.ctx.loops:
+            err("'bweak' outside of a loop", s)
+        self.emit("break;")
+
+    def s_Continue(self, s):
+        if not self.ctx.loops:
+            err("'continue' outside of a loop", s)
+        self.emit("continue;")
+
+    def s_Assert(self, s):
+        self.emit(f"if (!{self.cond(s.cond)}) {{")
+        msg = self.value(s.msg, STW) if s.msg else cstring(f"assewtion faiwed on wine {s.pos[0]}")
+        self.emit(f"rawr::panic({msg});")
+        self.emit("}")
+
+    def s_Block(self, s):
+        self.emit("{")
+        self.block(s.body)
+        self.emit("}")
+
+    def s_If(self, s):
+        for cond, body in s.arms:
+            self.emit("{")
+            self.emit(f"if ({self.cond(cond)}) {{")
+            self.block(body)
+            self.emit("} else {")
+        if s.other:
+            self.block(s.other)
+        self.emit("}}" * len(s.arms))
+
+    def s_While(self, s):
+        self.emit("while (true) {")
+        self.emit(f"if (!{self.cond(s.cond)}) break;")
+        self.ctx.loops += 1
+        self.block(s.body)
+        self.ctx.loops -= 1
+        self.emit("}")
+
+    def s_For(self, s):
+        it = s.iter
+        self.emit("{")
+        if it.kind == "Call" and it.func.kind == "Name" and it.func.name == "wange":
+            if not 1 <= len(it.args) <= 3:
+                err("wange takes 1 to 3 awguments", it)
+            tnode = Node("Type", it.pos, name="T", args=[])
+            env = {}
+            results = self.infer([(tnode, a) for a in it.args], env, ["T"])
+            t = env.get("T")
+            if t is None or not is_int(t):
+                err("wange needs integews", it)
+            vals = [v for _, v in results]
+            start, stop = (("0", vals[0]) if len(vals) == 1 else (vals[0], vals[1]))
+            step = vals[2] if len(vals) == 3 else "1"
+            c = self.cpp(t)
+            i, e, d = self.fresh("i"), self.fresh("e"), self.fresh("d")
+            self.emit(f"{c} {i} = {start}, {e} = {stop}, {d} = {step};")
+            self.emit(f'if ({d} == 0) rawr::panic("wange step is zewo");')
+            self.emit(f"for (; rawr::is_neg({d}) ? {i} > {e} : {i} < {e}; "
+                      f"__builtin_add_overflow({i}, {d}, &{i}) ? (void)({i} = {e}) : (void)0) {{")
+            item, value = t, i
+        else:
+            ct, cv = self.expr(it, None)
+            if ct.name not in ("wist", "arr", "map"):
+                err(f"can't itewate ovew {ct}", it)
+            field = "keys" if ct.name == "map" else "items"
+            k = self.fresh("k")
+            self.emit(f"for (std::size_t {k} = 0; {k} < {cv}->{field}.size(); ++{k}) {{")
+            item, value = ct.args[0], f"{cv}->{field}[{k}]"
+        self.ctx.loops += 1
+        self.block(s.body, [(s.var, item, value, s)])
+        self.ctx.loops -= 1
+        self.emit("}}")
+
+    def s_Match(self, s):
+        self.emit("{")
+        t, v = self.expr(s.subject, None)
+        if t in (VOID, NULL):
+            err("nothing to match on", s)
+        done = self.fresh("done")
+        self.emit(f"bool {done} = false;")
+        seen, wild = set(), False
+        for p, body in s.arms:
+            if wild:
+                err("this case can never be weached", p)
+            bind, cond = [], "true"
+            if p.kind == "PWild":
+                wild = True
+            elif p.kind == "PNone":
+                if t.name != "opt":
+                    err(f"{t} is never None", p)
+                cond = f"!{v}.has"
+                seen.add("None")
+            elif p.kind == "PSome":
+                if t.name != "opt":
+                    err("'Some' only matches T?", p)
+                cond = f"{v}.has"
+                bind = [(p.bind, t.args[0], f"{v}.v", p)]
+                seen.add("Some")
+            elif p.kind in ("POk", "PEww"):
+                if t.name != "wesuwt":
+                    err("'Ok' and 'Eww' only match Wesuwt", p)
+                ok = p.kind == "POk"
+                cond = f"{v}.is_ok" if ok else f"!{v}.is_ok"
+                bind = [(p.bind, t.args[0 if ok else 1], f"{v}.{'v' if ok else 'e'}", p)]
+                seen.add(p.kind)
+            elif p.kind == "PType":
+                want = self.resolve(p.type, self.ctx.env)
+                cond, value = self.type_test(t, v, want, p)
+                bind = [(p.bind, want, value, p)]
+            else:
+                inner = t.args[0] if t.name == "opt" else t
+                if not (is_num(inner) or inner in (STW, BOOW)):
+                    err(f"can't match a witewal against {t}", p)
+                e = p.value
+                if e.kind == "Unary" and e.op == "minus":
+                    e = e.value
+                if e.kind not in ("Int", "Float", "Str", "Bool"):
+                    err("case pattewns must be witewals", p)
+                lit = self.value(p.value, inner)  # literals emit no statements
+                cond = f"({v}.has && {v}.v == {lit})" if t.name == "opt" else f"{v} == {lit}"
+                if p.value.kind == "Bool":
+                    seen.add(p.value.value)
+            self.emit(f"if (!{done} && {cond}) {{")
+            self.emit(f"{done} = true;")
+            self.block(body, bind)
+            self.emit("}")
+        complete = wild or (t.name == "opt" and {"None", "Some"} <= seen) or (
+            t.name == "wesuwt" and {"POk", "PEww"} <= seen) or (t == BOOW and {True, False} <= seen)
+        if not complete:
+            err("match does not covew evewy case, add 'case _ => ...'", s)
+        self.emit("}")
+
+    def type_test(self, t, v, want, node):
+        """Returns (condition, converted value) for `is` and `case x: T`."""
+        c = self.cpp(want)
+        if t == ANY:
+            return f"rawr::any_is<{c}>({v})", f"rawr::any_get<{c}>({v})"
+        if t.name == "dyn" and want.name == "struct" and t.extra in self.struct_insts[want].traits:
+            s = self.struct_insts[want].cname
+            return (f"(dynamic_cast<{s}*>({v}.p) != nullptr)",
+                    f"{c}(dynamic_cast<{s}*>({v}.p))")
+        err(f"can't test whethew {t} is {want}", node)
+
+    def returns(self, stmts):
+        def breaks(body):
+            for s in body:
+                if s.kind == "Bweak":
+                    return True
+                if s.kind == "Block" and breaks(s.body):
+                    return True
+                if s.kind == "If" and (any(breaks(b) for _, b in s.arms) or breaks(s.other or [])):
+                    return True
+                if s.kind == "Match" and any(breaks(b) for _, b in s.arms):
+                    return True
+            return False
+
+        for s in stmts:
+            if s.kind == "Return":
+                return True
+            if s.kind == "ExprStmt" and s.expr.kind == "Call" and s.expr.func.kind == "Name" \
+                    and s.expr.func.name == "panic":
+                return True
+            if s.kind == "Block" and self.returns(s.body):
+                return True
+            if s.kind == "If" and s.other is not None and self.returns(s.other) \
+                    and all(self.returns(b) for _, b in s.arms):
+                return True
+            if s.kind == "Match" and all(self.returns(b) for _, b in s.arms):
+                return True
+            if s.kind == "While" and s.cond.kind == "Bool" and s.cond.value and not breaks(s.body):
+                return True
+        return False
+
+    # ================================================== expressions
+    def expr(self, node, expected):
+        return getattr(self, "e_" + node.kind)(node, expected)
+
+    def e_Int(self, node, expected, value=None):
+        value = node.value if value is None else value
+        t = expected
+        while t is not None and t.name == "opt":
+            t = t.args[0]
+        if t is None or not is_num(t):
+            t = I32
+        if is_float(t):
+            return t, f"static_cast<{self.cpp(t)}>({float(value)!r})"
+        lo, hi = int_range(t)
+        if not lo <= value <= hi:
+            err(f"{value} does not fit in {t}", node)
+        raw = value & (2 ** 128 - 1)
+        high, low = raw >> 64, raw & (2 ** 64 - 1)
+        if t.name.endswith("128"):
+            code = f"((static_cast<unsigned __int128>({high}ULL) << 64) | {low}ULL)"
+        else:
+            code = f"{low}ULL"
+        return t, f"static_cast<{self.cpp(t)}>({code})"
+
+    def e_Float(self, node, expected, sign=1):
+        t = expected
+        while t is not None and t.name == "opt":
+            t = t.args[0]
+        if t is None or not is_float(t):
+            t = F64
+        value = sign * node.value
+        if value in (float("inf"), float("-inf")):
+            err("numbew is too big", node)
+        return t, f"static_cast<{self.cpp(t)}>({value!r})"
+
+    def e_Str(self, node, expected):
+        return STW, cstring(node.value)
+
+    def e_Bool(self, node, expected):
+        return BOOW, "true" if node.value else "false"
+
+    def e_NoneLit(self, node, expected):
+        if expected is not None and expected.name == "opt":
+            return expected, f"{self.cpp(expected)}()"
+        return NULL, "rawr::Unit()"
+
+    def e_Name(self, node, expected):
+        if node.name == "sewf" and not self.exists("sewf"):
+            err("'sewf' only exists inside methods", node)
+        (t, cname), _ = self.lookup(node.name, node)
+        return t, self.tmp(t, cname)
+
+    def e_ListLit(self, node, expected):
+        want = expected
+        while want is not None and want.name == "opt":
+            want = want.args[0]
+        if want is not None and want.name in ("wist", "arr"):
+            elem = want.args[0]
+            if want.name == "arr" and want.extra != len(node.items):
+                err(f"expected {want.extra} items, got {len(node.items)}", node)
+            values = [self.value(x, elem) for x in node.items]
+            t = want
+        else:
+            if not node.items:
+                err("can't infew the type of an empty wist, annotate it", node)
+            elem, first = self.expr(node.items[0], None)
+            if elem in (VOID, NULL):
+                err("can't infew the type of this wist, annotate it", node)
+            values = [first] + [self.value(x, elem) for x in node.items[1:]]
+            t = Type("wist", (elem,))
+        cont = self.container(t)
+        items = ", ".join(values)
+        return t, self.tmp(t, f"{self.cpp(t)}(new {cont}(std::vector<{self.cpp(elem)}>{{{items}}}))")
+
+    def e_RepeatLit(self, node, expected):
+        want = expected
+        while want is not None and want.name == "opt":
+            want = want.args[0]
+        # literal elements (like [[0; 3]; 3]) are built anew for every slot
+        fresh = node.value.kind in ("ListLit", "RepeatLit", "MapLit", "StructLit")
+        start = len(self.ctx.lines)
+        if want is not None and want.name in ("wist", "arr"):
+            elem = want.args[0]
+            v = self.value(node.value, elem)
+        else:
+            want = None
+            elem, v = self.expr(node.value, None)
+            if elem in (VOID, NULL):
+                err("can't infew the type of this wist, annotate it", node)
+        build = []
+        if fresh:
+            build, self.ctx.lines[start:] = self.ctx.lines[start:], []
+        t = want or Type("wist", (elem,))
+        if t.name == "arr":
+            if node.count.kind != "Int" or node.count.value != t.extra:
+                err(f"wepeat count must be {t.extra}", node.count)
+            n = str(t.extra)
+        else:
+            nt, n = self.expr(node.count, I32)
+            if not is_int(nt):
+                err("wepeat count must be an integew", node.count)
+            n = f"rawr::cast<long long>({n})"
+        size = f", {t.extra}" if t.name == "arr" else ""
+        repeat = f"rawr::repeat<{self.cpp(elem)}{size}>"
+        if not fresh:
+            return t, self.tmp(t, f"{repeat}({v}, {n})")
+        out = self.tmp(t, f"{repeat}({self.cpp(elem)}(), {n})")
+        k = self.fresh("k")
+        self.emit(f"for (std::size_t {k} = 0; {k} < {out}->items.size(); ++{k}) {{")
+        self.ctx.lines += build
+        self.emit(f"{out}->items[{k}] = {v};")
+        self.emit("}")
+        return t, out
+
+    def e_MapLit(self, node, expected):
+        want = expected
+        while want is not None and want.name == "opt":
+            want = want.args[0]
+        pairs = list(node.pairs)
+        done = []
+        if want is None or want.name != "map":
+            if not pairs:
+                err("can't infew the type of an empty HashMap, annotate it", node)
+            k, v = pairs.pop(0)
+            kt, kv = self.expr(k, None)
+            vt, vv = self.expr(v, None)
+            if not (is_int(kt) or kt in (STW, BOOW)) or vt in (VOID, NULL):
+                err("can't infew the type of this HashMap, annotate it", node)
+            want = Type("map", (kt, vt))
+            done.append((kv, vv))
+        done += [(self.value(k, want.args[0]), self.value(v, want.args[1])) for k, v in pairs]
+        m = self.tmp(want, f"{self.cpp(want)}(new {self.container(want)}())")
+        for k, v in done:
+            self.emit(f"{m}->init({k}, {v});")
+        return want, m
+
+    def e_StructLit(self, node, expected):
+        if node.name not in self.structs:
+            err(f"no stwuct named '{node.name}'", node)
+        decl = self.structs[node.name]
+        ftypes = dict(decl.fields)
+        given = [f for f, _ in node.fields]
+        if sorted(given) != sorted(ftypes):
+            err(f"'{node.name}' needs exactwy these fiewds: {', '.join(ftypes)}", node)
+        env = {}
+        want = expected
+        while want is not None and want.name == "opt":
+            want = want.args[0]
+        if want is not None and want.name == "struct" and want.extra == node.name:
+            env = dict(zip(decl.tparams, want.args))
+        results = self.infer([(ftypes[f], e) for f, e in node.fields], env, decl.tparams)
+        missing = [p for p in decl.tparams if p not in env]
+        if missing:
+            err(f"can't infew type pawameter '{missing[0]}', annotate the vawiabwe", node)
+        t = self.struct_type(node.name, tuple(env[p] for p in decl.tparams), node)
+        info = self.struct_insts[t]
+        obj = self.tmp(t, f"{self.cpp(t)}(new {info.cname}())")
+        for (fname, e), (ft, fv) in zip(node.fields, results):
+            self.emit(f"{obj}->m_{fname} = {self.coerce(ft, fv, info.fields[fname], e)};")
+        return t, obj
+
+    def e_Field(self, node, expected):
+        t, v = self.expr(node.value, None)
+        if t.name != "struct" or node.name not in self.struct_insts[t].fields:
+            err(f"{t} has no fiewd '{node.name}'", node)
+        ft = self.struct_insts[t].fields[node.name]
+        return ft, self.tmp(ft, f"{v}->m_{node.name}")
+
+    def e_Index(self, node, expected):
+        t, place = self.place(node)
+        return t, self.tmp(t, place)
+
+    def e_Unary(self, node, expected):
+        if node.op == "not":
+            return BOOW, self.tmp(BOOW, f"!{self.cond(node.value)}")
+        if node.value.kind == "Int":
+            return self.e_Int(node.value, expected, -node.value.value)
+        if node.value.kind == "Float":
+            return self.e_Float(node.value, expected, -1)
+        t, v = self.expr(node.value, expected)
+        if is_float(t):
+            return t, self.tmp(t, f"-{v}")
+        if not is_int(t) or t.name[0] == "u":
+            err(f"can't negate {t}", node)
+        return t, self.tmp(t, f"rawr::sub<{self.cpp(t)}>(0, {v})")
+
+    def operands(self, node, hint):
+        """Evaluate both sides, letting a literal adapt to the other side."""
+        def literal(e):
+            if e.kind in ("Int", "Float", "NoneLit"):
+                return True
+            return e.kind == "Unary" and e.op == "minus" and literal(e.value)
+
+        if literal(node.left) and not literal(node.right):
+            rt, rv = self.expr(node.right, hint)
+            lt, lv = self.expr(node.left, rt)
+        else:
+            lt, lv = self.expr(node.left, hint)
+            rt, rv = self.expr(node.right, lt)
+        return lt, lv, rt, rv
+
+    def e_Binary(self, node, expected):
+        op = node.op
+        if op in ("and", "ow"):
+            out = self.tmp(BOOW, self.cond(node.left))
+            self.emit(f"if ({'' if op == 'and' else '!'}{out}) {{")
+            self.emit(f"{out} = {self.cond(node.right)};")
+            self.emit("}")
+            return BOOW, out
+        if op == "in":
+            lt, lv = self.expr(node.left, None)
+            rt, rv = self.expr(node.right, None)
+            if rt.name not in ("map", "wist", "arr") or not comparable(rt.args[0]):
+                err(f"'in' does not wowk on {rt}", node)
+            return BOOW, self.tmp(BOOW, f"{rv}->has({self.coerce(lt, lv, rt.args[0], node.left)})")
+        if op in ("==", "!="):
+            lt, lv, rt, rv = self.operands(node, None)
+            if NULL in (lt, rt):
+                other, ov = (rt, rv) if lt == NULL else (lt, lv)
+                if other.name != "opt":
+                    err(f"{other} is never None", node)
+                return BOOW, self.tmp(BOOW, f"{'!' if op == '==' else ''}{ov}.has")
+            if lt.name in ("opt", "dyn"):
+                rv, rt = self.coerce(rt, rv, lt, node.right), lt
+            else:
+                lv, lt = self.coerce(lt, lv, rt, node.left), rt
+            if not comparable(lt):
+                err(f"can't compawe {lt}", node)
+            eq = f"({lv} == {rv})"
+            return BOOW, self.tmp(BOOW, eq if op == "==" else f"!{eq}")
+        ordering = op in ("<", ">", "<=", ">=")
+        hint = None if ordering else expected
+        while hint is not None and hint.name == "opt":
+            hint = hint.args[0]
+        lt, lv, rt, rv = self.operands(node, hint if hint is None or is_num(hint) else None)
+        if lt != rt:
+            err(f"'{op}' needs matching types, got {lt} and {rt} (cast with 'as')", node)
+        if ordering:
+            if not (is_num(lt) or lt == STW):
+                err(f"can't owdew {lt}", node)
+            return BOOW, self.tmp(BOOW, f"{lv} {op} {rv}")
+        if lt == STW and op == "pwus":
+            return STW, self.tmp(STW, f"{lv} + {rv}")
+        if is_int(lt):
+            fn = {"pwus": "add", "minus": "sub", "muwtipwy": "mul", "divide": "div", "moduwo": "mod"}[op]
+            return lt, self.tmp(lt, f"rawr::{fn}<{self.cpp(lt)}>({lv}, {rv})")
+        if is_float(lt):
+            if op == "moduwo":
+                return lt, self.tmp(lt, f"std::fmod({lv}, {rv})")
+            sym = {"pwus": "+", "minus": "-", "muwtipwy": "*", "divide": "/"}[op]
+            return lt, self.tmp(lt, f"{lv} {sym} {rv}")
+        err(f"'{op}' does not wowk on {lt}", node)
+
+    def e_Is(self, node, expected):
+        t, v = self.expr(node.value, None)
+        if node.type.name == "None":
+            if t.name != "opt":
+                err(f"{t} is never None", node)
+            cond = f"!{v}.has"
+        else:
+            cond, _ = self.type_test(t, v, self.resolve(node.type, self.ctx.env), node)
+        return BOOW, self.tmp(BOOW, f"!({cond})" if node.negate else cond)
+
+    def e_Cast(self, node, expected):
+        want = self.resolve(node.type, self.ctx.env)
+        t, v = self.expr(node.value, None)
+        c = self.cpp(want)
+        if t == want:
+            return t, v
+        if t == ANY:
+            return want, self.tmp(want, f"rawr::any_get<{c}>({v})")
+        if is_num(want) and (is_num(t) or t == BOOW):
+            return want, self.tmp(want, f"rawr::cast<{c}>({v})")
+        return want, self.tmp(want, self.coerce(t, v, want, node))
+
+    def e_Try(self, node, expected):
+        t, v = self.expr(node.value, None)
+        ret = self.ctx.ret
+        if self.ctx.top:
+            err("'?' only wowks inside functions", node)
+        if t.name == "wesuwt":
+            if ret.name != "wesuwt" or ret.args[1] != t.args[1]:
+                err(f"'?' needs the function to wetuwn Wesuwt<_, {t.args[1]}>", node)
+            self.emit(f"if (!{v}.is_ok) return {self.cpp(ret)}::err({v}.e);")
+        elif t.name == "opt":
+            if ret.name != "opt":
+                err("'?' on a nuwwabwe needs the function to wetuwn a nuwwabwe", node)
+            self.emit(f"if (!{v}.has) return {self.cpp(ret)}();")
+        else:
+            err(f"'?' needs a Wesuwt or T?, found {t}", node)
+        return t.args[0], self.tmp(t.args[0], f"{v}.v")
+
+    def e_Call(self, node, expected):
+        func, args = node.func, node.args
+        if func.kind == "Field":
+            return self.method_call(node, func, args, expected)
+        if func.kind != "Name":
+            err("this can't be called", node)
+        name = func.name
+        if name in BUILTINS:
+            return self.builtin(node, name, args, expected)
+        if name not in self.fns:
+            err(f"unknown function '{name}'", node)
+        return self.call(self.fns[name], {}, f"f_{name}", ("f", name), args, node, expected)
+
+    def builtin(self, node, name, args, expected):
+        def count(n):
+            if len(args) != n:
+                err(f"'{name}' takes {n} awgument(s)", node)
+
+        def shown(a):
+            t, v = self.expr(a, None)
+            if t == VOID:
+                err("this expwession has no vawue", a)
+            return '"None"' if t == NULL else f"rawr::str({v})"
+
+        if name == "pwint":
+            parts = [shown(a) for a in args]
+            line = ' << " " << '.join(parts) if parts else '""'
+            self.emit(f"std::cout << {line} << '\\n';")
+            return VOID, ""
+        if name == "wange":
+            err("'wange' only wowks in a 'fow' loop", node)
+        if name == "gc_wive":
+            count(0)
+            return I32, self.tmp(I32, "rawr::cast<int32_t>(rawr::Obj::live())")
+        if name in ("wead_wine", "wead_wine_waw"):
+            count(0)
+            code = "rawr::wead_wine()"
+            return STW, self.tmp(STW, f"rawr::uwu({code})" if name == "wead_wine" else code)
+        count(1)
+        a = args[0]
+        if name == "stw":
+            return STW, self.tmp(STW, shown(a))
+        if name == "uwu":
+            return STW, self.tmp(STW, f"rawr::uwu({self.value(a, STW)})")
+        if name == "panic":
+            self.emit(f"rawr::panic({self.value(a, STW)});")
+            return VOID, ""
+        if name == "wen":
+            t, v = self.expr(a, None)
+            if t == STW:
+                code = f"rawr::wen({v})"
+            elif t.name in ("wist", "arr"):
+                code = f"{v}->items.size()"
+            elif t.name == "map":
+                code = f"{v}->keys.size()"
+            else:
+                err(f"{t} has no wength", node)
+            return I32, self.tmp(I32, f"rawr::cast<int32_t>({code})")
+        want = expected
+        if name == "Some":
+            inner = want.args[0] if want is not None and want.name == "opt" else None
+            if inner is None:
+                inner, v = self.expr(a, None)
+                if inner in (VOID, NULL):
+                    err("can't infew the type inside 'Some'", node)
+            else:
+                v = self.value(a, inner)
+            t = Type("opt", (inner,))
+            return t, self.tmp(t, f"{self.cpp(t)}::some({v})")
+        while want is not None and want.name == "opt":
+            want = want.args[0]
+        if want is None or want.name != "wesuwt":
+            err(f"can't infew the Wesuwt type of '{name}', annotate the vawiabwe", node)
+        ok = name == "Ok"
+        v = self.value(a, want.args[0 if ok else 1])
+        return want, self.tmp(want, f"{self.cpp(want)}::{'ok' if ok else 'err'}({v})")
+
+    def method_call(self, node, func, args, expected):
+        base, name = func.value, func.name
+        if base.kind == "Name" and not self.exists(base.name) and base.name in self.structs:
+            # static function: Cat.new(...)
+            decl = self.structs[base.name]
+            want = expected
+            while want is not None and want.name in ("opt", "wesuwt"):
+                want = want.args[0]
+            for impl in self.impls.get(base.name, []):
+                for m in impl.methods:
+                    if m.name != name:
+                        continue
+                    if decl.tparams:
+                        if want is None or want.name != "struct" or want.extra != base.name:
+                            err(f"annotate the vawiabwe so {base.name}'s type pawametews are known", node)
+                        t = want
+                    else:
+                        t = self.struct_type(base.name, (), node)
+                    info = self.struct_insts[t]
+                    fn, env = info.methods[name]
+                    return self.call(fn, env, f"f_{base.name}_{name}", ("m", t, name), args, node, expected)
+            err(f"'{base.name}' has no function '{name}'", node)
+        t, v = self.expr(base, None)
+
+        def check(n):
+            if len(args) != n:
+                err(f"'{name}' takes {n} awgument(s)", node)
+
+        if t.name == "struct" and name in self.struct_insts[t].methods:
+            info = self.struct_insts[t]
+            fn, env = info.methods[name]
+            if not fn.params or fn.params[0].name != "sewf":
+                err(f"call this one as {t.extra}.{name}(...)", node)
+            key = ("m", t, name)
+            if not self.generic_params(fn):
+                self.method_sig(info, name)
+            return self.call(fn, env, f"f_{t.extra}_{name}", key, args, node, expected, receiver=v)
+        if t.name == "dyn" and name in self.trait_sig(t.extra):
+            params, ret = self.trait_sig(t.extra)[name]
+            check(len(params))
+            values = [self.value(a, p) for a, p in zip(args, params)]
+            return self.result(ret, f"{v}->m_{name}({', '.join(values)})")
+        if t.name == "map" and name in ("get", "has"):
+            check(1)
+            key = self.value(args[0], t.args[0])
+            out = BOOW if name == "has" else Type("opt", (t.args[1],))
+            return self.result(out, f"{v}->{name}({key})")
+        if t.name in ("wist", "arr") and name == "has" and comparable(t.args[0]):
+            check(1)
+            return self.result(BOOW, f"{v}->has({self.value(args[0], t.args[0])})")
+        if t.name in ("opt", "wesuwt"):
+            flag = "has" if t.name == "opt" else "is_ok"
+            if name == ("is_some" if t.name == "opt" else "is_ok"):
+                check(0)
+                return self.result(BOOW, f"{v}.{flag}")
+            if name == "unwwap":
+                check(0)
+                self.emit(f'if (!{v}.{flag}) rawr::panic("unwwap faiwed on " + rawr::str({v}));')
+                return self.result(t.args[0], f"{v}.v")
+            if name == "unwwap_ow":
+                check(1)
+                other = self.value(args[0], t.args[0])
+                return self.result(t.args[0], f"{v}.{flag} ? {v}.v : {other}")
+        err(f"{t} has no method '{name}'", node)
+
+    # ================================================== driver
+    def function_body(self, fn, env, sig):
+        cname, params, ret = sig
+        scope, decls = {}, []
+        for p, t in zip(fn.params, params):
+            if p.name in scope:
+                err(f"pawameter '{p.name}' is wepeated", p)
+            c = self.fresh("v_" + p.name)
+            scope[p.name] = (t, c)
+            decls.append(f"{self.cpp(t)} {c}")
+        self.ctx = Ctx(env, ret, scope)
+        for s in fn.body:
+            self.stmt(s)
+        if ret != VOID:
+            if not self.returns(fn.body):
+                err(f"'{fn.name}' does not wetuwn a vawue on evewy path", fn)
+            self.emit('rawr::panic("unweachabwe");')
+        head = f"static {self.cpp(ret)} {cname}({', '.join(decls)})"
+        self.out_protos.append(head + ";")
+        self.out_funcs.append(head + " {\n" + "\n".join(self.ctx.lines) + "\n}")
+
+    def compile(self):
+        # non-generic items are always checked, even if unused
+        for name, decl in self.structs.items():
+            if not decl.tparams:
+                self.struct_type(name, (), decl)
+        for name in self.traits:
+            self.trait_sig(name)
+        for name, fn in self.fns.items():
+            if not self.generic_params(fn):
+                self.instantiate(fn, {}, f"f_{name}", ("f", name))
+
+        # top level statements run first, their variables are the globals
+        top = Ctx({}, VOID, self.globals, top=True)
+        self.ctx = top
+        for s in self.top:
+            self.stmt(s)
+        main = self.fns.get("main")
+        if main is not None:
+            if main.params or main.tparams:
+                err("'main' takes no pawameters", main)
+            cname, _, ret = self.instantiate(main, {}, "f_main", ("f", "main"))
+            if ret.name == "wesuwt":
+                r = self.tmp(ret, f"{cname}()")
+                self.emit(f'if (!{r}.is_ok) rawr::panic("main wetuwned " + rawr::str({r}));')
+            else:
+                self.emit(f"{cname}();")
+
+        while self.jobs or self.pending:
+            if self.pending:
+                t, name = self.pending.pop(0)
+                info = self.struct_insts[t]
+                fn = info.methods[name][0]
+                if not self.generic_params(info.methods[name][0]):
+                    self.method_sig(info, fn.name)
+            else:
+                self.function_body(*self.jobs.pop(0))
+        return self.assemble(top.lines)
+
+    def assemble(self, main_lines):
+        with open(os.path.join(os.path.dirname(__file__), "runtime.hpp"), encoding="utf-8") as f:
+            out = [f.read()]
+        structs = list(self.struct_insts.values())
+        out += [f"struct {s.cname};" for s in structs]
+        out += [f"struct I_{n};" for n in self.traits]
+        for name in self.traits:
+            out.append(f"struct I_{name} : virtual rawr::Obj {{")
+            out.append("virtual std::string show() const = 0;")
+            for m, (params, ret) in self.trait_sig(name).items():
+                out.append(f"virtual {self.cpp(ret)} m_{m}({', '.join(map(self.cpp, params))}) = 0;")
+            out.append("};")
+        defs = []
+        for s in structs:
+            bases = ", ".join(["virtual rawr::Obj"] + [f"I_{t}" for t in s.traits])
+            out.append(f"struct {s.cname} : {bases} {{")
+            out += [f"{self.cpp(t)} m_{f}{{}};" for f, t in s.fields.items()]
+            out.append(f"{s.cname}();\n~{s.cname}() override;")
+            out.append(f"std::string show() const{' override' if s.traits else ''};")
+            defs.append(f"{s.cname}::{s.cname}() = default;\n{s.cname}::~{s.cname}() = default;")
+            parts = [f'"{", " if i else ""}{f}: " + rawr::str(m_{f})' for i, f in enumerate(s.fields)]
+            body = " + ".join([f'std::string("{s.type.extra} {{ ")'] + parts + ['" }"'])
+            defs.append(f"std::string {s.cname}::show() const {{ return {body}; }}")
+            for trait in s.traits:
+                for m, (params, ret) in self.trait_sig(trait).items():
+                    target = s.sigs[m][0]
+                    decl = [f"{self.cpp(p)} a{i}" for i, p in enumerate(params)]
+                    call = ", ".join([f"rawr::Rc<{s.cname}>(this)"] + [f"a{i}" for i in range(len(params))])
+                    out.append(f"{self.cpp(ret)} m_{m}({', '.join(map(self.cpp, params))}) override;")
+                    defs.append(f"{self.cpp(ret)} {s.cname}::m_{m}({', '.join(decl)}) "
+                                f"{{ return {target}({call}); }}")
+            out.append("};")
+        out += self.out_protos + self.out_globals + defs + self.out_funcs
+        out.append("static void rawr_toplevel() {\n" + "\n".join(main_lines) + "\n}")
+        out.append("int main() {\nstd::ios::sync_with_stdio(false);\nrawr_toplevel();\nreturn 0;\n}")
+        return "\n".join(out) + "\n"
+
+
+def compile_source(source):
+    """rawrx3 source text -> C++ source text. Raises RawrError."""
+    try:
+        return Compiler(parse(source)).compile()
+    except RecursionError:
+        raise RawrError("pwogwam is nested too deepwy") from None
