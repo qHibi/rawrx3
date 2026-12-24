@@ -10,10 +10,10 @@ from rawrx3.errors import RawrError
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
-def run(source, stdin=""):
+def run(source, stdin="", path=None):
     with tempfile.TemporaryDirectory() as tmp:
         exe = os.path.join(tmp, "p")
-        result = build_binary(compile_source(source), exe, find_cxx())
+        result = build_binary(compile_source(source, path), exe, find_cxx())
         if result.returncode:
             raise AssertionError(result.stderr)
         return subprocess.run([exe], input=stdin, capture_output=True, text=True, timeout=30)
@@ -113,8 +113,122 @@ class Programs(unittest.TestCase):
 
     def test_examples(self):
         for name in os.listdir(os.path.join(ROOT, "examples")):
-            with open(os.path.join(ROOT, "examples", name), encoding="utf-8") as f:
-                self.assertEqual(run(f.read()).returncode, 0, name)
+            path = os.path.join(ROOT, "examples", name)
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(run(f.read(), path=path).returncode, 0, name)
+
+
+class Closures(unittest.TestCase):
+    check = Programs.check
+
+    def test_captures_are_shared(self):
+        self.check("""
+            fn f(x: i32) {
+                get = fn() -> i32 { wetuwn x :3 } :3
+                x = 9 :3
+                pwint(get()) :3
+                set = fn() { x = 11 :3 } :3
+                set() :3
+                pwint(x) :3
+            }
+            f(1) :3
+            fs: Wist<(fn() -> i32)?> = [None; 3] :3
+            fow i in wange(3) { fs[i] = fn() { wetuwn i :3 } :3 }
+            fow g in fs { pwint(g.unwwap()()) :3 }
+        """, ["9", "11", "0", "1", "2"])
+
+    def test_values_fields_and_nesting(self):
+        self.check("""
+            stwuct Op { go: fn(i32) -> i32 }
+            fn addew(a: i32) -> fn(i32) -> fn(i32) -> i32 {
+                wetuwn fn(b) { wetuwn fn(c) { wetuwn a pwus b pwus c :3 } :3 } :3
+            }
+            fn same<T>(x: T) -> T { wetuwn x :3 }
+            o = Op { go: addew(1)(2) } :3
+            h: fn(i32) -> i32 = same :3
+            x: Any = h :3
+            pwint(o.go(3), h(4), addew(1)(1)(1), x) :3
+        """, ["6 4 3 <fn>"])
+
+
+class Weakness(unittest.TestCase):
+    check = Programs.check
+
+    def test_weak_expires(self):
+        self.check("""
+            stwuct Cat { n: i32 }
+            dyn Pet { fn id(sewf) -> i32 :3 }
+            impw Pet fow Cat { fn id(sewf) -> i32 { wetuwn sewf.n :3 } }
+            w: Weak<dyn Pet> = None :3
+            pwint(w) :3
+            {
+                c = Cat { n: 7 } :3
+                w = weak(c) :3
+                pwint(w, w.upgwade().unwwap().id()) :3
+            }
+            pwint(w, w.upgwade(), gc_wive()) :3
+        """, ["Weak(gone)", "Weak(awive) 7", "Weak(gone) None 0"])
+
+
+class Impowts(unittest.TestCase):
+    def project(self, files):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for name, text in files.items():
+            path = os.path.join(tmp.name, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        main = os.path.join(tmp.name, "main.rawr")
+        return files["main.rawr"], main
+
+    def test_namespaces_and_order(self):
+        source, path = self.project({
+            "main.rawr": """
+                impowt wib.a as x :3
+                impowt b :3
+                fwom b impowt Paiw, hits :3
+                fn hewwo() -> i32 { wetuwn 1 :3 }
+                fn bump() { gwobaw hits, x.n :3 hits = hits pwus 1 :3 x.n = 50 :3 }
+                bump() :3
+                p: Paiw<i32> = Paiw.new(3) :3
+                q = x.Cat { n: 2 } :3
+                pwint(hewwo(), x.hewwo(), b.hits, x.n, p, q.speak()) :3
+            """,
+            "wib/a.rawr": """
+                pwint(u"woading a") :3
+                n = 5 :3
+                dyn Speak { fn speak(sewf) -> i32 :3 }
+                stwuct Cat { n: i32 }
+                impw Speak fow Cat { fn speak(sewf) -> i32 { wetuwn hewwo() :3 } }
+                fn hewwo() -> i32 { wetuwn 2 :3 }
+            """,
+            "b.rawr": """
+                impowt wib.a :3
+                pwint(u"woading b") :3
+                hits = a.n :3
+                stwuct Paiw<T> { v: T }
+                impw<T> Paiw<T> { fn new(v: T) -> Sewf { wetuwn Paiw { v: v } :3 } }
+            """,
+        })
+        p = run(source, path=path)
+        self.assertEqual(p.stdout.splitlines(),
+                         ["woading a", "woading b", "1 2 6 50 Paiw { v: 3 } 2"], p.stderr)
+
+    def test_import_errors(self):
+        for files, message, where in [
+            ({"main.rawr": "impowt nope :3"}, "unable to wead", "main.rawr"),
+            ({"main.rawr": "impowt a :3", "a.rawr": "impowt main :3"}, "ciwcuwaw", "a.rawr"),
+            ({"main.rawr": "fwom a impowt z :3", "a.rawr": ""}, "has no 'z'", "main.rawr"),
+            ({"main.rawr": "impowt a :3", "a.rawr": 'x: i32 = u"s" :3'}, "mismatch", "a.rawr"),
+            ({"main.rawr": "impowt a :3", "a.rawr": "x = 1"}, "missing", "a.rawr"),
+        ]:
+            with self.subTest(message=message):
+                source, path = self.project(files)
+                with self.assertRaises(RawrError) as ctx:
+                    compile_source(source, path)
+                self.assertIn(message, ctx.exception.msg)
+                self.assertIn(where + ":1:", ctx.exception.render(source, path))
 
 
 class CompileErrors(unittest.TestCase):
@@ -132,6 +246,10 @@ class CompileErrors(unittest.TestCase):
             ("g = 1 :3 fn f() { g = 2 :3 }", "gwobaw g"),
             ("fn f(x: i32) -> i32 { if x > 0 { wetuwn 1 :3 } }", "evewy path"),
             ("x: i32? = None :3 match x { case None => pass :3 }", "covew"),
+            ("x = fn(a) { } :3", "annotate"),
+            ("x: Weak<i32> = None :3", "wefewence type"),
+            ("x = 1 :3 x() :3", "can't be called"),
+            ("fn f() { g = fn() { bweak :3 } :3 }", "outside of a loop"),
             ("bweak :3", "outside of a loop"),
             ("fn f() -> Wesuwt<i32, stw> { wetuwn Ok(1) :3 } f() :3", "ignowed"),
             ("stwuct A {} dyn D { fn f(sewf) :3 } impw D fow A {}", "exactwy"),

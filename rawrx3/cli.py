@@ -42,7 +42,7 @@ def main(argv=None):
         print(f"uwu oh no: {e}", file=sys.stderr)
         return 1
     try:
-        code = compile_source(source)
+        code = compile_source(source, args.file)
     except RawrError as e:
         print(e.render(source, args.file), file=sys.stderr)
         return 1

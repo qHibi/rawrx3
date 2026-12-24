@@ -39,7 +39,7 @@ Escapes like `\n` and `\r` are not affected. `wead_wine()` uwufies input too;
 Also `and`, `ow`, `not`, `in`, `is`, `as`, and `== != < > <= >=`.
 
 **Keywords**: `fn stwuct dyn impw if ewif ewse whiwe fow in match case wetuwn
-bweak continue pass gwobaw assewt Twue Fawse None`
+bweak continue pass gwobaw assewt impowt fwom as Twue Fawse None`
 
 ## Types
 
@@ -56,6 +56,8 @@ bweak continue pass gwobaw assewt Twue Fawse None`
 | `Any` | holds anything; get it back with `as`, `is` or `match` |
 | `auto` | infer it (also makes a parameter generic) |
 | `dyn Name` | any stwuct implementing that dyn |
+| `fn(A) -> R` | function or cwosuwe |
+| `Weak<T>` | wefewence that does not keep `T` alive |
 
 There are no implicit number conversions; use `as` (checked at runtime).
 
@@ -134,21 +136,80 @@ Generics are monomorphized, so a generic body is type checked when it is used.
 ## Buiwt-ins
 
 `pwint`, `stw`, `wen`, `uwu`, `panic`, `wead_wine`, `wead_wine_waw`, `wange`,
-`gc_wive` (number of live heap objects).
+`gc_wive` (number of live heap objects), `weak`.
 
 Methods: `.has(x)` (wists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
 `.unwwap()`, `.unwwap_ow(x)`, `.is_some()` (`T?`), `.is_ok()` (`Wesuwt`).
 
+## Impowts
+
+`shapes.rawr`:
+
+```
+stwuct Box { w: i32 }
+fn doubwe(x: i32) -> i32 { wetuwn x muwtipwy 2 :3 }
+```
+
+another file in the same folder:
+
+```sh
+impowt shapes :3              // shapes.doubwe(1), shapes.Box { w: 1 }
+impowt wib.math as m :3       // wib/math.rawr, used as m.something
+fwom shapes impowt Box, doubwe :3
+```
+
+Impowts go at the top and are found relative to the importing file. Each file
+has its own names. A file's top level statements run once, before those of the
+files that impowt it. Ciwcular impowts are an error. File names used in an
+`impowt` must be uwu too.
+
+## Cwosuwes
+
+```
+fn make_countew() -> fn() -> i32 {
+    count = 0 :3
+    wetuwn fn() {
+        count = count pwus 1 :3
+        wetuwn count :3
+    } :3
+}
+next = make_countew() :3
+pwint(next(), next()) :3      // 1 2
+```
+
+A function type is `fn(A, B) -> R`; write `(fn() -> R)?` for a nullable one.
+Parameter and return types may be left out when they can be infewwed. Cwosuwes
+share the variables they capture, so both sides see changes. Named functions can
+be passed as values too.
+
+## Weak pointews
+
+```
+stwuct Node { pawent: Weak<Node>, kid: Node? }
+
+mom = Node { pawent: None, kid: None } :3
+kid = Node { pawent: weak(mom), kid: None } :3
+mom.kid = kid :3             // no cycle: the back link is weak
+
+match kid.pawent.upgwade() {  // gives Node?, None once mom is gone
+    case Some(p) => pwint("has a pawent") :3
+    case None => pwint("owphan") :3
+}
+```
+
+`Weak<T>` works for stwucts, dyns, wists, awways and HashMaps.
+
 ## Memowy
 
-Strings are values. Structs, arrays, lists, maps and `Any` are shared
-references, freed by a reference counting garbage collector. **Reference cycles
-are not collected**, so break them yourself (set a field to `None`).
+Strings are values. Structs, arrays, lists, maps, closures and `Any` are freed
+by reference counting. **Strong reference cycles are not collected**: use
+`Weak<T>` for back links. A closure stored in a variable or field that it also
+captures is a cycle too; set it to something else when you are done.
 
 ## Cuwwent wimits
 
-No modules or imports, closures, first class functions, generic `dyn`, or
-generic bounds. Deep recursion can overflow the native stack.
+No bound methods as values (wrap them: `fn() { obj.go() :3 }`), generic `dyn`,
+or generic bounds. Deep recursion can overflow the native stack.
 
 ## Tests
 

@@ -8,10 +8,11 @@ KEYWORDS = {
     "Fawse", "Twue", "None", "and", "as", "assewt", "bweak", "case", "continue",
     "ewif", "ewse", "fow", "fn", "gwobaw", "if", "in", "is", "match", "not",
     "ow", "pass", "wetuwn", "whiwe", "stwuct", "dyn", "impw",
+    "impowt", "fwom",
     # word operators
     "pwus", "minus", "muwtipwy", "divide", "moduwo",
 }
-RESERVED = {"async", "await", "dew", "except", "finawwy", "fwom", "impowt",
+RESERVED = {"async", "await", "dew", "except", "finawwy",
             "wambda", "nonwocaw", "waise", "twy", "with", "yiewd", "def"}
 
 WORD_OPERATORS = {"+": "pwus", "-": "minus", "*": "muwtipwy",

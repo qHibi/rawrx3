@@ -3,8 +3,24 @@ from .errors import RawrError
 from .lexer import lex
 
 
+class Module:
+    """One source file, and how names written in it resolve."""
+
+    def __init__(self, source, path=None, prefix=""):
+        self.source, self.path = source, path
+        self.prefix = prefix  # "" for the main file, "shapes." for imports
+        self.imports = {}     # alias -> Module
+        self.fwom = {}        # local name -> canonical name
+        self.requests = []    # [(dotted path, alias, names or None, pos)]
+        self.top_names = set()
+        self.items = []
+
+
 class Node:
+    current = None  # module being parsed
+
     def __init__(self, kind, pos, **fields):
+        self.mod = Node.current
         self.kind = kind
         self.pos = pos
         self.__dict__.update(fields)
@@ -20,8 +36,10 @@ BINARY = [  # lowest precedence first
 
 
 class Parser:
-    def __init__(self, source):
-        self.toks = lex(source)
+    def __init__(self, module):
+        Node.current = self.module = module
+        self.aliases = set()
+        self.toks = lex(module.source)
         self.i = 0
         self.no_struct = False  # True while parsing `if x {` style headers
 
@@ -55,6 +73,32 @@ class Parser:
             self.fail(f"expected a name but found '{self.tok.value}'")
         return self.next().value
 
+    def qualified(self):
+        """A name, possibly prefixed by an imported module's alias."""
+        name = self.name()
+        if name in self.aliases and self.eat("."):
+            name += "." + self.name()
+        return name
+
+    def imports(self):
+        while self.is_("impowt") or self.is_("fwom"):
+            pos, word = self.tok.pos, self.next().value
+            path = [self.name()]
+            while self.eat("."):
+                path.append(self.name())
+            alias, names = path[-1], None
+            if word == "fwom":
+                self.expect("impowt")
+                names = [self.name()]
+                while self.eat(","):
+                    names.append(self.name())
+            else:
+                if self.eat("as"):
+                    alias = self.name()
+                self.aliases.add(alias)
+            self.end()
+            self.module.requests.append((".".join(path), alias, names, pos))
+
     def end(self):
         if not self.eat(":3"):
             prev = self.toks[self.i - 1]
@@ -72,6 +116,17 @@ class Parser:
     # ---- types
     def type_(self):
         pos = self.tok.pos
+        if self.eat("("):  # grouping, as in (fn() -> i32)?
+            node = self.type_()
+            self.expect(")")
+            while self.eat("?"):
+                node = Node("Type", pos, name="?", args=[node])
+            return node
+        if self.eat("fn"):
+            self.expect("(")
+            params = self.comma_list(")", self.type_)
+            ret = self.type_() if self.eat("->") else Node("Type", pos, name="None", args=[])
+            return Node("Type", pos, name="fn", args=params + [ret])
         if self.eat("["):
             elem = self.type_()
             self.expect(";")
@@ -81,11 +136,11 @@ class Parser:
             self.expect("]")
             node = Node("Type", pos, name="[]", args=[elem], size=size)
         elif self.eat("dyn"):
-            node = Node("Type", pos, name="dyn", args=[], trait=self.name())
+            node = Node("Type", pos, name="dyn", args=[], trait=self.qualified())
         elif self.eat("None"):
             node = Node("Type", pos, name="None", args=[])
         else:
-            name = self.name()
+            name = self.qualified()
             args = []
             if self.eat("<"):
                 args = self.comma_list(">", self.type_)
@@ -100,8 +155,11 @@ class Parser:
     # ---- items
     def program(self):
         items = []
+        self.imports()
         while self.tok.kind != "eof":
-            if self.is_("fn"):
+            if self.is_("impowt") or self.is_("fwom"):
+                self.fail("impowts go at the top of the file")
+            if self.is_("fn") and self.toks[self.i + 1].value != "(":
                 items.append(self.function())
             elif self.is_("stwuct"):
                 items.append(self.struct())
@@ -197,7 +255,8 @@ class Parser:
     def statement(self):
         t = self.tok
         pos = t.pos
-        if t.value in ("fn", "stwuct", "impw") and t.kind == "kw":
+        if t.kind == "kw" and (t.value in ("stwuct", "impw", "impowt", "fwom") or (
+                t.value == "fn" and self.toks[self.i + 1].value != "(")):
             self.fail(f"'{t.value}' is only allowed at the top level")
         if self.is_("{"):
             node = Node("Block", pos, body=self.block())
@@ -230,9 +289,9 @@ class Parser:
         if self.is_("bweak") or self.is_("continue") or self.is_("pass"):
             return Node(self.next().value.title(), pos)
         if self.eat("gwobaw"):
-            names = [self.name()]
+            names = [self.qualified()]
             while self.eat(","):
-                names.append(self.name())
+                names.append(self.qualified())
             return Node("Global", pos, names=names)
         if self.eat("assewt"):
             cond = self.expr()
@@ -335,6 +394,18 @@ class Parser:
             else:
                 return node
 
+    def lambda_(self, pos):
+        self.expect("(")
+
+        def param():
+            ppos = self.tok.pos
+            pname = self.name()
+            return Node("Param", ppos, name=pname, type=self.type_() if self.eat(":") else None)
+
+        params = self.comma_list(")", param)
+        ret = self.type_() if self.eat("->") else None
+        return Node("Lambda", pos, params=params, ret=ret, body=self.block())
+
     def primary(self):
         t = self.tok
         pos = t.pos
@@ -345,8 +416,10 @@ class Parser:
             return Node("Bool", pos, value=self.next().value == "Twue")
         if self.eat("None"):
             return Node("NoneLit", pos)
+        if self.eat("fn"):
+            return self.lambda_(pos)
         if t.kind == "ident":
-            name = self.name()
+            name = self.qualified()
             if self.is_("{") and not self.no_struct:
                 self.next()
 
@@ -387,5 +460,10 @@ class Parser:
         self.fail(f"expected an expwession but found '{t.value}'")
 
 
-def parse(source):
-    return Parser(source).program()
+def parse(module):
+    """Fill module.items from module.source."""
+    try:
+        module.items = Parser(module).program()
+    except RawrError as e:
+        e.module = module
+        raise

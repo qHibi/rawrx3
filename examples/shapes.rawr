@@ -1,0 +1,18 @@
+// a moduwe, impowted by featuwes.rawr
+made: i32 = 0 :3
+
+stwuct Box { w: i32, h: i32 }
+
+impw Box {
+    fn new(w: i32, h: i32) -> Sewf {
+        gwobaw made :3
+        made = made pwus 1 :3
+        wetuwn Box { w: w, h: h } :3
+    }
+    fn awea(sewf) -> i32 { wetuwn sewf.w muwtipwy sewf.h :3 }
+}
+
+dyn Named { fn name(sewf) -> stw :3 }
+impw Named fow Box { fn name(sewf) -> stw { wetuwn u"box" :3 } }
+
+fn doubwe(x: i32) -> i32 { wetuwn x muwtipwy 2 :3 }

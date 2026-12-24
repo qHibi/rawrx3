@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cmath>
+#include <functional>
 #include <iostream>
 #include <string>
 #include <type_traits>
@@ -20,12 +21,21 @@ namespace rawr {
 }
 
 // ---------------------------------------------------------------- GC
+// shared by an object and its weak pointers; outlives the object if needed
+struct WeakCtl {
+    bool alive;
+    std::size_t n;
+    static void release(WeakCtl* c) { if (c && --c->n == 0) delete c; }
+};
+
 struct Obj {
     std::size_t rc = 0;
+    WeakCtl* ctl = nullptr;
+    WeakCtl* weak_ctl() { if (!ctl) ctl = new WeakCtl{true, 1}; return ctl; }
     static long long& live() { static long long n = 0; return n; }
     Obj() { ++live(); }
     Obj(const Obj&) = delete;
-    virtual ~Obj() { --live(); }
+    virtual ~Obj() { --live(); if (ctl) { ctl->alive = false; WeakCtl::release(ctl); } }
 };
 
 template <class T>
@@ -61,6 +71,31 @@ struct Res {
     static Res ok(T x) { Res r; r.is_ok = true; r.v = std::move(x); return r; }
     static Res err(E x) { Res r; r.e = std::move(x); return r; }
 };
+
+template <class T>
+struct Weak {  // does not keep its target alive
+    T* p = nullptr;
+    WeakCtl* c = nullptr;
+    Weak() = default;
+    explicit Weak(const Rc<T>& r) : p(r.p) {
+        if (p) { c = static_cast<Obj*>(p)->weak_ctl(); ++c->n; }
+    }
+    Weak(const Weak& o) : p(o.p), c(o.c) { if (c) ++c->n; }
+    Weak& operator=(Weak o) noexcept { std::swap(p, o.p); std::swap(c, o.c); return *this; }
+    ~Weak() { WeakCtl::release(c); }
+    bool alive() const { return c && c->alive; }
+    Opt<Rc<T>> upgrade() const { return alive() ? Opt<Rc<T>>::some(Rc<T>(p)) : Opt<Rc<T>>(); }
+    bool operator==(const Weak& o) const { return c == o.c; }
+};
+
+// a variable captured (and changed) by closures lives in a Cell
+template <class T> struct Cell : Obj {
+    T v;
+    explicit Cell(T x) : v(std::move(x)) {}
+};
+template <class T> Rc<Cell<T>> cell(T v) { return Rc<Cell<T>>(new Cell<T>(std::move(v))); }
+
+template <class F> void check_fn(const F& f) { if (!f) panic("used befowe initiawized"); }
 
 // ---------------------------------------------------------------- integers
 template <class T> constexpr bool is_neg(T x) {
@@ -116,6 +151,8 @@ std::string str(T x) {
     unsigned __int128 u = static_cast<unsigned __int128>(x);
     return str_u128(n ? static_cast<unsigned __int128>(0) - u : u, n);
 }
+template <class S> std::string str(const std::function<S>&) { return "<fn>"; }
+template <class T> std::string str(const Weak<T>& w) { return w.alive() ? "Weak(awive)" : "Weak(gone)"; }
 template <class T> std::string str(const Rc<T>& r) {
     if (!r.p) return "None";
     if (show_depth() > 8) return "...";

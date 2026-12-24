@@ -1,10 +1,13 @@
 class RawrError(Exception):
-    def __init__(self, msg, pos=None):
+    def __init__(self, msg, pos=None, module=None):
         super().__init__(msg)
         self.msg = msg
         self.pos = pos  # (line, column), both 1-based
+        self.module = module  # the file the error is in, if known
 
     def render(self, source, filename):
+        if self.module is not None and self.module.path:
+            source, filename = self.module.source, self.module.path
         if not self.pos:
             return f"{filename}: uwu oh no: {self.msg}"
         line, col = self.pos
