@@ -95,7 +95,7 @@ struct Opt {
     T v{};
     static Opt some(T x) { Opt o; o.has = true; o.v = std::move(x); return o; }
     bool operator==(const Opt& o) const { return has == o.has && (!has || v == o.v); }
-    T get() const { if (!has) panic("unwrapped a Nyone value"); return v; }
+    T get() const { if (!has) panic("unwrapped a NYone value"); return v; }
 };
 
 template <class T, class E>
@@ -189,14 +189,14 @@ std::string str(T x) {
 template <class S> std::string str(const std::function<S>&) { return "<fn>"; }
 template <class T> std::string str(const Weak<T>& w) { return w.alive() ? "Weak(awive)" : "Weak(gone)"; }
 template <class T> std::string str(const Rc<T>& r) {
-    if (!r.p) return "Nyone";
+    if (!r.p) return "NYone";
     if (show_depth() > 8) return "...";
     ++show_depth();
     std::string s = r.p->show();
     --show_depth();
     return s;
 }
-template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "Nyone"; }
+template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "NYone"; }
 template <class T, class E> std::string str(const Res<T, E>& r) {
     return r.is_ok ? "Ok(" + str(r.v) + ")" : "Err(" + str(r.e) + ")";
 }
@@ -220,6 +220,43 @@ inline bool in(char c, const char* set) { for (; *set; ++set) if (low(c) == *set
 inline bool vowel(char c) { return in(c, "aeiouy"); }
 inline char w_of(char c) { return upper(c) ? 'W' : 'w'; }
 
+inline int min_gap(std::size_t n) { return n <= 5 ? 4 : n <= 8 ? 3 : 2; }
+inline bool digraph(const std::string& k, std::size_t i) {
+    if (i < 2) return false;
+    const std::string two = k.substr(i - 2, 2);
+    return two == "th" || two == "sh" || two == "ph";
+}
+inline bool liquid_onset(const std::string& k, std::size_t i) {
+    if (i == 0 || i + 1 >= k.size()) return false;
+    if ((k[i] != 'r' && k[i] != 'l') || !vowel(k[i + 1]) || k[i - 1] == 'w') return false;
+    return vowel(k[i - 1]) || in(k[i - 1], "bcdfgkpstvz") || digraph(k, i);
+}
+inline bool in_l_v_r_vv(const std::string& k, std::size_t i) {
+    for (std::size_t back : {std::size_t(0), std::size_t(2)}) {
+        if (i < back) continue;
+        const std::size_t a = i - back;
+        if (a + 4 < k.size() && k[a] == 'l' && vowel(k[a + 1]) && k[a + 2] == 'r' && vowel(k[a + 3]) && vowel(k[a + 4]))
+            return true;
+    }
+    return false;
+}
+inline bool eligible(const std::string& k, std::size_t i) {
+    const std::size_t n = k.size();
+    const char ch = k[i];
+    if (i == 0 || (ch != 'r' && ch != 'l') || (i == n - 1 && ch == 'r')) return false;
+    const char prev = k[i - 1], nxt = i + 1 < n ? k[i + 1] : '\0';
+    auto blocks = [](char c) { return c == 'w' || c == 'l' || c == 'r'; };
+    if (blocks(prev) || (nxt && blocks(nxt))) return false;
+    if (ch == 'l' && nxt && !vowel(nxt) && k.find('r') != std::string::npos) return false;
+    if (in_l_v_r_vv(k, i)) return false;
+    if (vowel(prev)) return true;
+    const bool ambiguous = k == "grow" || k == "brew" || k == "crow" || k == "draw" || k == "flea" || k == "free" ||
+                           k == "glow" || k == "pray" || k == "prod" || k == "slow" || k == "tray";
+    if (ch == 'r' && nxt && vowel(nxt) && (n >= 5 || (n == 4 && !ambiguous)))
+        return in(prev, "bcdfgkpstvz") || digraph(k, i);
+    return false;
+}
+
 inline std::string word(const std::string& s, int level) {
     const std::size_t n = s.size();
     bool any_alpha = false, any_lower = false;
@@ -239,46 +276,44 @@ inline std::string word(const std::string& s, int level) {
         if (title) out[0] = char(out[0] - 'a' + 'A');
         return out;
     }
-    for (const auto& row : table) if (key == row[1]) return s;
-    if (!any_lower && n <= 4 && key != "true" && key != "null" && key != "for") return s;
+    if (!any_lower && n <= 4) return s;
 
     std::string out = s;
     bool changed = false;
-    const bool done = key.find('w', 1) != std::string::npos;  // uwufy once
-    // doubled liquids between vowels
-    for (std::size_t i = 1; !done && !changed && i + 2 < n; ++i) {
-        char a = low(s[i]);
-        if (in(s[i - 1], "aeiou") && (a == 'l' || a == 'r') && low(s[i + 1]) == a && vowel(s[i + 2])) {
-            out[i] = w_of(s[i]);
-            out[i + 1] = w_of(s[i + 1]);
-            changed = true;
+    if (n > 2) {
+        // doubled liquids between vowels
+        for (std::size_t i = 1; i + 2 < n;) {
+            const char a = low(s[i]);
+            if (in(s[i - 1], "aeiou") && (a == 'l' || a == 'r') && low(s[i + 1]) == a && vowel(s[i + 2])) {
+                out[i] = w_of(s[i]);
+                out[i + 1] = w_of(s[i + 1]);
+                changed = true;
+                i += 2;
+            } else {
+                ++i;
+            }
         }
-    }
-    // an r after a consonant
-    int liquids = 0;
-    for (char c : key) liquids += c == 'r' || c == 'l';
-    for (std::size_t i = 1; !done && !changed && liquids <= 2 && i + 1 < n; ++i) {
-        if (low(s[i]) == 'r' && in(s[i - 1], "bcdfghjkmnpqstvz") && vowel(s[i + 1])) {
-            out[i] = w_of(s[i]);
-            changed = true;
-        }
-    }
-    // the rightmost liquid after a vowel (of each run of letters)
-    if (!done && !changed) {
-        bool later = false;
-        for (std::size_t i = n; i-- > 1;) {
-            if (!alpha(s[i])) { later = false; continue; }
-            if (!in(s[i], "rl") || !vowel(s[i - 1])) continue;
-            if (i + 1 < n && (low(s[i + 1]) == low(s[i]) || low(s[i + 1]) == 'w')) continue;
-            if (!later) { out[i] = w_of(s[i]); changed = true; }
-            later = true;
+        // right to left, within a length-scaled budget
+        if (!changed) {
+            const int budget = n < 7 ? 1 : 2;
+            int edits = 0;
+            std::size_t last = 0;
+            for (std::size_t i = n; i-- > 1 && edits < budget;) {
+                if (!eligible(key, i)) continue;
+                const bool override_gap = edits && last - i == 2 && liquid_onset(key, i) && liquid_onset(key, last);
+                if (!override_gap && edits && int(last - i) < min_gap(n)) continue;
+                out[i] = w_of(s[i]);
+                last = i;
+                ++edits;
+                changed = true;
+            }
         }
     }
     // ny
-    if (level >= 3 || (level == 2 && !changed && !done)) {
+    if (level >= 3 || (level == 2 && !changed)) {
         for (std::size_t i = 0; i + 1 < out.size(); ++i) {
             if (low(out[i]) == 'n' && !(i > 0 && in(out[i - 1], "nkg")) && in(out[i + 1], "aou")) {
-                out.insert(i + 1, 1, any_lower ? 'y' : 'Y');
+                out.insert(i + 1, 1, upper(out[i]) ? 'Y' : 'y');
                 break;
             }
         }

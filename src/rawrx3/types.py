@@ -12,15 +12,15 @@ class Type(NamedTuple):
         if self.name == "opt":
             return f"{a[0]}?"
         if self.name == "fn":
-            ret = "" if a[-1] == "Nyone" else f" -> {a[-1]}"
+            ret = "" if a[-1] == "NYone" else f" -> {a[-1]}"
             return f"fn({', '.join(a[:-1])}){ret}"
         if self.name == "arr":
             return f"[{a[0]}; {self.extra}]"
         if self.name in ("struct", "dyn"):
             base = self.extra if self.name == "struct" else f"dyn {self.extra}"
             return base + (f"<{', '.join(a)}>" if a else "")
-        shown = {"list": "List", "map": "HashMap", "resuwt": "Resuwt", "weak": "Weak", "null": "Nyone",
-                 "void": "Nyone"}.get(self.name, self.name)
+        shown = {"list": "List", "map": "HashMap", "resuwt": "Result", "weak": "Weak", "null": "NYone",
+                 "void": "NYone"}.get(self.name, self.name)
         return shown + (f"<{', '.join(a)}>" if a else "")
 
 

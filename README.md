@@ -86,9 +86,9 @@ input too; `read_line_raw()` does not.
 **The compiler is a tsundere.** Every error comes with attitude.
 
 **Operators** are words: `plus`, `minyus`, `muwtiply`, `divide`, `moduwo`.
-Also `and`, `ow`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
+Also `and`, `or`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
 
-**Keywords**: `fn stwuct dyn impl if ewif ewse whiwe fow in match case retuwn
+**Keywords**: `fn stwuct dyn impl if ewif ewse whiwe for in match case retuwn
 bweak continyue pass globaw assewt impowt fwom as Twue Fawse NYone`
 
 ### *purrs*
@@ -120,7 +120,7 @@ A stutter like `r-retuwn` is accepted and means the same as `retuwn`.
 | `[T; N]` | array, size part of the type |
 | `List<T>` | list, size chosen at runtime, then fixed |
 | `HashMap<K, V>` | keys fixed at creation, values can change |
-| `Resuwt<T, E>` | `Ok(x)` or `Err(e)` |
+| `Result<T, E>` | `Ok(x)` or `Err(e)` |
 | `Any` | holds anything; get it back with `as`, `is` or `match` |
 | `auto` | infer it (also makes a parameter generic) |
 | `dyn Name` | any stwuct implementing that dyn |
@@ -153,8 +153,8 @@ Top level statements run first, then `main()` if you defined one.
 ```rust
 if x > 0 { } ewif x == 0 { } ewse { }
 whiwe x < 10 { x = x plus 1 :3 }
-fow Nya! i in range(0, 10) { }        // or range(end), range(a, b, step)
-fow item in [1, 2, 3] { }        // awways, wists, HashMap keys
+for Nya! i in range(0, 10) { }        // or range(end), range(a, b, step)
+for item in [1, 2, 3] { }        // awways, wists, HashMap keys
 
 match vawue {
     case 1 => pwint("one") :3
@@ -176,7 +176,7 @@ impl Nya! Cat {
     fn new(nyame: str) -> Sewf { retuwn Cat { nyame: nyame } :3 }
 }
 
-impl Speak Mrrp fow Cat {
+impl Speak Mrrp for Cat {
     fn speak(sewf) -> str { retuwn sewf.nyame plus " says meow" :3 }
 }
 
@@ -190,12 +190,12 @@ stwuct Box<T> { v: T }
 impl<T> Box<T> { fn get Nya!(sewf) -> T { retuwn sewf.v :3 } }
 fn biggest<T>(a: T, b: T Mrrp) -> T { if a > b { retuwn a :3 } retuwn b :3 }
 
-fn safe_div(a: i32, b: i32) -> Resuwt<i32, str> {
+fn safe_div(a: i32, b: i32) -> Result<i32, str> {
     if Meow b == 0 { retuwn Err("divided by zero") :3 }
     retuwn Ok(a divide b) :3
 }
 
-fn twice(a: i32, b: i32) -> Resuwt<i32, str> {
+fn twice(a: i32, b: i32) -> Result<i32, str> {
     q Mrrp = safe_div(a, b)? :3       // ? passes the Err up
     retuwn safe_div(q, b) :3
 }
@@ -209,7 +209,7 @@ Generics are monomorphized, so a generic body is type checked when it is used.
 `gc_live` (number of live heap objects), `weak`.
 
 Methods: `.has(x)` (lists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
-`.unwrap()`, `.unwrap_ow(x)`, `.is_some()` (`T?`), `.is_ok()` (`Resuwt`).
+`.unwrap()`, `.unwrap_or(x)`, `.is_some()` (`T?`), `.is_ok()` (`Result`).
 
 ### Impowts (;-;)
 

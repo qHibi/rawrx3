@@ -6,15 +6,16 @@ from .sounds import SOUND_PATTERN, sound_at
 from .uwufy import is_uwu, strip_stutter, uwufy_identifier, uwufy_text
 from .words import KEYWORDS, placeholder_end, stutter_string_at
 
-RESERVED = {"async", "await", "class", "def", "except", "finyawwy", "lambda", "nyonlocaw",
-            "raise", "twy", "with", "yiewd", "dew"}
+RESERVED = {"async", "await", "class", "def", "except", "finawwy", "lambda", "nonlocaw",
+            "raise", "try", "with", "yiewd", "dew"}
 HINTS = {"class": "stwuct + impl", "def": "fn"}
 # spellings from before the current ruleset, kept only to point at the new one
 RENAMED = {
     "wetuwn": "retuwn", "gwobaw": "globaw", "impw": "impl", "pwus": "plus",
-    "muwtipwy": "muwtiply", "stw": "str", "Wist": "List", "Wesuwt": "Resuwt", "Eww": "Err",
+    "muwtipwy": "muwtiply", "stw": "str", "Wist": "List", "Wesuwt": "Result", "Resuwt": "Result", "fow": "for", "ow": "or",
+    "Nyone": "NYone", "unwwap_ow": "unwrap_or", "Eww": "Err",
     "wen": "len", "wange": "range", "wead_wine": "read_line", "wead_wine_waw": "read_line_raw",
-    "gc_wive": "gc_live", "unwwap": "unwrap", "unwwap_ow": "unwrap_ow",
+    "gc_wive": "gc_live", "unwwap": "unwrap", "unwrap_ow": "unwrap_or",
 }
 
 WORD_OPERATORS = {"+": "plus", "-": "minyus", "*": "muwtiply",

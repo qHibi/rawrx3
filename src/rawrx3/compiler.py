@@ -16,7 +16,7 @@ from .types import (ANY, BOOW, F64, I32, INT_RE, NULL, STW, VOID, Type, comparab
 
 LIMIT = 100  # max generic instantiations, guards against infinite recursion
 BUILTIN_TYPES = {"boow", "str", "f32", "f64", "Any", "auto", "List", "HashMap",
-                 "Resuwt", "Sewf", "Weak"}
+                 "Result", "Sewf", "Weak"}
 
 
 def err(msg, node):
@@ -187,7 +187,7 @@ class Compiler:
 
         if name == "None":
             if not allow_void:
-                err("'Nyone' is only a type as a retuwn type; use 'T?' for nyuwwable values", node)
+                err("'NYone' is only a type as a retuwn type; use 'T?' for nyuwwable values", node)
             return VOID
         if name == "?":
             inner = sub()[0]
@@ -217,7 +217,7 @@ class Compiler:
             if not (is_int(key) or key in (STW, BOOW)):
                 err("HashMap keys must be integews, str or boow", node)
             return Type("map", (key, val))
-        if name == "Resuwt":
+        if name == "Result":
             arity(2)
             return Type("resuwt", sub())
         if name == "Weak":
@@ -333,7 +333,7 @@ class Compiler:
         if name == "?":
             self.unify(tnode.args[0], t.args[0] if t.name == "opt" else t, env, tparams)
             return
-        kind = {"List": "list", "[]": "arr", "HashMap": "map", "Resuwt": "resuwt",
+        kind = {"List": "list", "[]": "arr", "HashMap": "map", "Result": "resuwt",
                 "Weak": "weak", "fn": "fn"}.get(name)
         if t.name == kind or (t.name == "struct" and t.extra == canon(tnode, name)):
             for a, x in zip(tnode.args, t.args):
@@ -564,7 +564,7 @@ class Compiler:
         t, v = self.expr(s.expr, None)
         if t != VOID:
             if t.name == "resuwt":
-                err("this Resuwt is ignowed; match it, use '?', or assign it", s)
+                err("this Result is ignowed; match it, use '?', or assign it", s)
             self.emit(f"(void){v};")
 
     def s_Return(self, s):
@@ -689,7 +689,7 @@ class Compiler:
                 wild = True
             elif p.kind == "PNone":
                 if t.name != "opt":
-                    err(f"{t} is never Nyone", p)
+                    err(f"{t} is never NYone", p)
                 cond = f"!{v}.has"
                 seen.add("None")
             elif p.kind == "PSome":
@@ -700,7 +700,7 @@ class Compiler:
                 seen.add("Some")
             elif p.kind in ("POk", "PErr"):
                 if t.name != "resuwt":
-                    err("'Ok' and 'Err' only match Resuwt", p)
+                    err("'Ok' and 'Err' only match Result", p)
                 ok = p.kind == "POk"
                 cond = f"{v}.is_ok" if ok else f"!{v}.is_ok"
                 bind = [(p.bind, t.args[0 if ok else 1], f"{v}.{'v' if ok else 'e'}", p)]
@@ -817,7 +817,7 @@ class Compiler:
             t, v = self.expr(part, None)
             if t == VOID:
                 err("this expwession has no vawue", part)
-            pieces.append(cstring("Nyone") if t == NULL else f"rawr::str({v})")
+            pieces.append(cstring("NYone") if t == NULL else f"rawr::str({v})")
         return STW, self.tmp(STW, " + ".join(pieces))
 
     def e_Str(self, node, expected):
@@ -1070,7 +1070,7 @@ class Compiler:
 
     def e_Binary(self, node, expected):
         op = node.op
-        if op in ("and", "ow"):
+        if op in ("and", "or"):
             out = self.tmp(BOOW, self.cond(node.left))
             self.emit(f"if ({'' if op == 'and' else '!'}{out}) {{")
             self.emit(f"{out} = {self.cond(node.right)};")
@@ -1087,7 +1087,7 @@ class Compiler:
             if NULL in (lt, rt):
                 other, ov = (rt, rv) if lt == NULL else (lt, lv)
                 if other.name != "opt":
-                    err(f"{other} is never Nyone", node)
+                    err(f"{other} is never NYone", node)
                 return BOOW, self.tmp(BOOW, f"{'!' if op == '==' else ''}{ov}.has")
             if lt.name in ("opt", "dyn"):
                 rv, rt = self.coerce(rt, rv, lt, node.right), lt
@@ -1124,7 +1124,7 @@ class Compiler:
         t, v = self.expr(node.value, None)
         if node.type.name == "None":
             if t.name != "opt":
-                err(f"{t} is never Nyone", node)
+                err(f"{t} is never NYone", node)
             cond = f"!{v}.has"
         else:
             cond, _ = self.type_test(t, v, self.resolve(node.type, self.ctx.env), node)
@@ -1151,14 +1151,14 @@ class Compiler:
             err("write the closuwe's retuwn type to use '?' in it", node)
         if t.name == "resuwt":
             if ret.name != "resuwt" or ret.args[1] != t.args[1]:
-                err(f"'?' needs the function to retuwn Resuwt<_, {t.args[1]}>", node)
+                err(f"'?' needs the function to retuwn Result<_, {t.args[1]}>", node)
             self.emit(f"if (!{v}.is_ok) return {self.cpp(ret)}::err({v}.e);")
         elif t.name == "opt":
             if ret.name != "opt":
                 err("'?' on a nyuwwable needs the function to retuwn a nyuwwable", node)
             self.emit(f"if (!{v}.has) return {self.cpp(ret)}();")
         else:
-            err(f"'?' needs a Resuwt or T?, found {t}", node)
+            err(f"'?' needs a Result or T?, found {t}", node)
         return t.args[0], self.tmp(t.args[0], f"{v}.v")
 
     def e_Call(self, node, expected):
@@ -1204,7 +1204,7 @@ class Compiler:
             t, v = self.expr(a, None)
             if t == VOID:
                 err("this expwession has no vawue", a)
-            return t, v, '"Nyone"' if t == NULL else f"rawr::str({v})"
+            return t, v, '"NYone"' if t == NULL else f"rawr::str({v})"
 
         def colored(a):
             t, v, text = shown(a)
@@ -1216,7 +1216,7 @@ class Compiler:
             self.emit(f"std::cout << {line} << '\\n';")
             return VOID, ""
         if name == "range":
-            err("'range' only wowks in a 'fow' loop", node)
+            err("'range' only wowks in a 'for' loop", node)
         if name == "gc_live":
             count(0)
             return I32, self.tmp(I32, "rawr::cast<int32_t>(rawr::Obj::live())")
@@ -1271,7 +1271,7 @@ class Compiler:
         while want is not None and want.name == "opt":
             want = want.args[0]
         if want is None or want.name != "resuwt":
-            err(f"can't infew the Resuwt type of '{name}', annotate the vawiable", node)
+            err(f"can't infew the Result type of '{name}', annotate the vawiable", node)
         ok = name == "Ok"
         v = self.value(a, want.args[0 if ok else 1])
         return want, self.tmp(want, f"{self.cpp(want)}::{'ok' if ok else 'err'}({v})")
@@ -1359,7 +1359,7 @@ class Compiler:
                 check(0)
                 self.emit(f'if (!{v}.{flag}) rawr::panic("unwrap faiwed on " + rawr::str({v}));')
                 return self.result(t.args[0], f"{v}.v")
-            if name == "unwrap_ow":
+            if name == "unwrap_or":
                 check(1)
                 other = self.value(args[0], t.args[0])
                 return self.result(t.args[0], f"{v}.{flag} ? {v}.v : {other}")

@@ -13,6 +13,6 @@ impl Box {
 }
 
 dyn NYamed { fn Meow nyame(sewf) -> str :3 }
-impl NYamed fow Box { fn nyame(sewf) -> str { retuwn b-box~ :3 } }
+impl NYamed for Box { fn nyame(sewf) -> str { retuwn b-box~ :3 } }
 
 fn doubwe(x: i32) -> i32 { retuwn Mrrp x muwtiply 2 :3 }

@@ -18,10 +18,10 @@ fn make_countew() -> fn() -> i32 {
 }
 
 fn map<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U> {
-    out Mrrp: List<U?> = [Nyone; len(xs)] :3
-    fow i in range(len(xs)) { out[i] = f Meow(xs[i]) :3 }
+    out Mrrp: List<U?> = [NYone; len(xs)] :3
+    for i in range(len(xs)) { out[i] = f Meow(xs[i]) :3 }
     done: List<U> = [f(xs[0]); len(xs)] :3
-    fow i in range(len(xs)) { done[i] = (out[i].unwrap) *purrs* :3 }
+    for i in range(len(xs)) { done[i] = (out[i].unwrap) *purrs* :3 }
     retuwn done :3
 }
 
@@ -46,12 +46,12 @@ stwuct NYode {
 }
 
 fn twee() {
-    mom = NYode { nyame: m-mom~, pawent: Nyone, kid: Nyone } :3
-    kid = NYode Nya! { nyame: k-kid~, pawent: weak(mom), kid: Nyone } :3
+    mom = NYode { nyame: m-mom~, pawent: NYone, kid: NYone } :3
+    kid = NYode Nya! { nyame: k-kid~, pawent: weak(mom), kid: NYone } :3
     mom.kid = kid :3
     match (kid.pawent.upgwade) *purrs* {
         case Some(p) => pwint(p-pawent is~, p.nyame) :3
-        case Nyone => pwint Purr(o-owphan~) :3
+        case NYone => pwint Purr(o-owphan~) :3
     }
     pwint(kid, o-objects:~, gc_live()) :3
 }

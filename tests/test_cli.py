@@ -22,7 +22,7 @@ def test_check(tmp_path, capsys):
 def test_errors_go_to_stderr(tmp_path, capsys):
     assert main(["check", write(tmp_path, "x = [1, color] :3")]) == 1
     out, err = capsys.readouterr()
-    assert out == "" and "use 'colow'" in err and "[1, color]" in err
+    assert out == "" and "use 'cowor'" in err and "[1, color]" in err
 
 
 @pytest.mark.parametrize("argv", [

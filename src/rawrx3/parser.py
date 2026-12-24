@@ -28,7 +28,7 @@ class Node:
 
 
 BINARY = [  # lowest precedence first
-    ("ow",),
+    ("or",),
     ("and",),
     ("==", "!=", "<", ">", "<=", ">=", "in", "is"),
     ("plus", "minyus"),
@@ -138,7 +138,7 @@ class Parser:
             node = Node("Type", pos, name="[]", args=[elem], size=size)
         elif self.eat("dyn"):
             node = Node("Type", pos, name="dyn", args=[], trait=self.qualified())
-        elif self.eat("Nyone"):
+        elif self.eat("NYone"):
             node = Node("Type", pos, name="None", args=[])
         else:
             name = self.qualified()
@@ -226,7 +226,7 @@ class Parser:
         pos = self.expect("impl").pos
         tparams = self.type_params()
         target, trait = self.type_(), None
-        if self.eat("fow"):
+        if self.eat("for"):
             trait, target = target.name, self.type_()
         self.expect("{")
         methods = []
@@ -269,7 +269,7 @@ class Parser:
             node = Node("If", pos, arms=arms, other=other)
         elif self.eat("whiwe"):
             node = Node("While", pos, cond=self.header(), body=self.block())
-        elif self.eat("fow"):
+        elif self.eat("for"):
             var = self.name()
             self.expect("in")
             node = Node("For", pos, var=var, iter=self.header(), body=self.block())
@@ -326,7 +326,7 @@ class Parser:
 
     def pattern(self):
         pos = self.tok.pos
-        if self.eat("Nyone"):
+        if self.eat("NYone"):
             return Node("PNone", pos)
         if self.tok.kind == "ident":
             name = self.name()
@@ -433,7 +433,7 @@ class Parser:
             return Node(t.kind.title(), pos, value=t.value)
         if self.is_("Twue") or self.is_("Fawse"):
             return Node("Bool", pos, value=self.next().value == "Twue")
-        if self.eat("Nyone"):
+        if self.eat("NYone"):
             return Node("NoneLit", pos)
         if self.eat("fn"):
             return self.lambda_(pos)

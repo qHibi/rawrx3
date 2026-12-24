@@ -27,7 +27,7 @@ from rawrx3.tsundere import CLOSERS, OPENERS, complain
     ('pwint("{h-hello~} you") :3', "hello chu"),
     ('x = [1, 2] :3\npwint("{len(x)}: {x}") :3', "2: [1, 2]"),
     ('pwint("{Some(1)} {NONE}") :3', None),
-    ('x: i32? = Nyone :3\npwint("{x}") :3', "Nyone"),
+    ('x: i32? = NYone :3\npwint("{x}") :3', "NYone"),
     ('pwint("{Twue} {uwu(h-hello~)}") :3', "Twue hewwo"),
 ])
 def test_strings(run, source, expected):
@@ -63,7 +63,7 @@ def test_the_suggested_stutter_reads_back(text):
     assert lex(stutter_form(text))[0].value == text
 
 
-@pytest.mark.parametrize("source", ["r-retuwn x :3", "{ i-if x { } }", "x :3 f-fow i in x { }"])
+@pytest.mark.parametrize("source", ["r-retuwn x :3", "{ i-if x { } }", "x :3 f-for i in x { }"])
 def test_stuttered_keywords_stay_keywords(source):
     assert not any(t.kind == "str" for t in lex(source))
 
