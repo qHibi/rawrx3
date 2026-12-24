@@ -1,0 +1,3 @@
+fn main(){
+	pwint("Hello world!") :3
+}

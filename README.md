@@ -241,12 +241,11 @@ captures is a cycle too; set it to something else when you are done.
 No bound methods as values (wrap them: `fn() { obj.go() :3 }`), generic `dyn`,
 or generic bounds. Deep recursion can overflow the native stack.
 
-## 🧪 Tests
+### Tests (>_<)
 
 ```sh
-python -m unittest discover -s tests -t .
+uv run tests/run_tests.py
 ```
-
 ---
 
 <div align="center">
