@@ -36,9 +36,10 @@ def filename_problem(path):
     return None if fixed == stem else fixed + extension
 
 
-def load(source, path=None, level=2, rude=False, problems=None):
+def load(source, path=None, level=2, rude=False, problems=None, packages=None):
     """Returns modules in dependency order; the main file is last."""
     order, loaded, loading, prefixes = [], {}, set(), set()
+    packages = packages or {}  # name -> source folder of a dependency
     problems = [] if problems is None else problems
 
     def read(file, what, pos, module):
@@ -53,6 +54,8 @@ def load(source, path=None, level=2, rude=False, problems=None):
         if parts[0] == "nya" and len(parts) == 2:
             name = ALIASES.get(parts[1], parts[1])
             return os.path.join(STD, name + ".rawr"), "nya." + name
+        if parts[0] in packages:  # `impowt toy` or `impowt toy.moduwe`
+            return os.path.join(packages[parts[0]], *(parts[1:] or parts)) + ".rawr", None
         return os.path.join(base, *parts) + ".rawr", None
 
     def visit(module, key):

@@ -374,3 +374,20 @@ a particle simulation and a small text adventure. Each runs with
 - `(list.sowt) *purrs*` returns `Result<List<T>, str>`, a bubble sorted copy.
 - `list.extend(other)` returns `Result<List<T>, str>`, a new list with both.
 - Panics name the line: `panic >w< at main.rawr:12 : divided by zewo`.
+
+## cuddle, the project manager
+
+```
+cuddle new my_pwoject      # paws/main.rawr, nya~.toml and a .gitignore
+cuddle                     # check every source file here (or: cuddle some/path)
+cuddle me                  # fetch dependencies and build into nest/
+cuddle run -- args         # build and run
+cuddle gift ../mathy       # depend on a folder
+cuddle gift https://github.com/someone/toy.git --rev v1
+cuddle ungift mathy
+cuddle pwease              # beg, then fix every source file
+```
+
+`paws/` holds the sources and `nest/` what gets built. A dependency is imported by name,
+`impowt m-mathy~ :3` for its `paws/mathy.rawr` and `m-mathy.vec~` for `paws/vec.rawr`.
+Git dependencies are pinned to a commit in `nya~.lock`; commit that file.

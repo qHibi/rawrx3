@@ -1685,7 +1685,7 @@ class Compiler:
         return "\n".join(out) + "\n"
 
 
-def compile_source(source, path=None, level=2, rude=False):
+def compile_source(source, path=None, level=2, rude=False, packages=None):
     """rawrx3 source text -> C++ source text. Raises RawrError, which carries
     every mistake found. `path` is used to find impowts (default: the cuwwent
     directowy). `level` is how silly strings get: 1 smol, 2 uwu, 3 sugoi.
@@ -1693,7 +1693,7 @@ def compile_source(source, path=None, level=2, rude=False):
     rude = rude or bool(RUDE_DIRECTIVE.search(source))
     problems = []
     try:
-        modules = load(source, path, level, rude, problems)
+        modules = load(source, path, level, rude, problems, packages)
         if not all(p.soft for p in problems):
             raise bundle(problems)
         try:

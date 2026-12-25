@@ -17,6 +17,7 @@ testpaths = ["tests"]
 
 [project.scripts]
 rawrx3 = "rawrx3:main"
+cuddle = "rawrx3.cuddle:main"
 
 [build-system]
 requires = ["uv_build>=0.12.1,<0.13.0"]
