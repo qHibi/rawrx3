@@ -185,7 +185,9 @@ def lex(source, level=2, sounds=True, origin=(1, 1), rude=False, trusted=False, 
             c = source[i]
             if c in WORD_OPERATORS:
                 report(RawrError(f"'{c}' is too scawy, use '{WORD_OPERATORS[c]}'", pos,
-                                 fix=(pos[1], pos[1] + 1, WORD_OPERATORS[c])))
+                                 fix=(pos[1], pos[1] + 1,
+                                      (" " if i and source[i - 1].isalnum() else "") + WORD_OPERATORS[c]
+                                      + ("" if source[i + 1:i + 2].isspace() else " "))))
                 add("kw", WORD_OPERATORS[c])
                 i += 1
                 continue

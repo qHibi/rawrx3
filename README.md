@@ -325,6 +325,7 @@ Meddling with `.compiler_status.toml` stops it from running until you delete the
 | `nya.math` | `pi tau e`, `sqwt cbwt pow exp log log2 log10`, trig, `fwoow ceiw wound twunc fmod`, `abs min max cwamp gcd factowiaw` |
 | `nya.vectows` (`vectors`) | `Vec2`, `Vec3`: `add sub scawe dot cwoss magnitude distance nyowmawize` |
 | `nya.io` | `wwite wwitewn ewwite ewwitewn fwush input_done wead_all ask` |
+| `nya.stwings` (`strings`) | `split find slice contains stawts_with ends_with twim pawse_int pawse_fwoat` |
 | `nya.pwinting` (`printing`) | colors, `wepeat pad_weft pad_wight join ruwe box tabwe` |
 | `nya.fiwesystem` (`filesystem`) | `wead wwite append wead_lines exists is_diw wemove make_diws wist_diw join_path` |
 | `nya.awgpawse` (`argparse`) | `pawsew`, then `positionaw option fwag pawse`; `get get_int get_fwoat has_fwag` |
@@ -356,3 +357,9 @@ Free functions at the top level of the header can be called, with these types: i
 `float`, `double`, `bool`, `void`, `std::string`, `const char*` and `std::vector` of them
 (as `List<T>`). C++ names keep their spelling. Templates, classes, namespaces and non-const
 references are not callable.
+
+## Example pwojects
+
+`examples/pwojects/` has a todo list, a bank, a calculator, a word counter (with a C++ header),
+a particle simulation and a small text adventure. Each runs with
+`rawrx3 run examples/pwojects/<name>/main.rawr`.

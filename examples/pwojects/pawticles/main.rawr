@@ -1,0 +1,52 @@
+// bouncing pawticwes dwawn in the tewminaw
+fwom n-nya.vectows~ impowt Vec2 :3
+fwom n-nya.itewators~ impowt range :3
+impowt n-nya.math~ as m :3
+impowt n-nya.io~ as Nya! io :3
+impowt n-nya.pwinting~ as pp :3
+
+width: i32 = 30 :3
+height: i32 = 8 :3
+
+stwuct Pawticwe { pos: Vec2 Mrrp, vew: Vec2, mawk: str }
+
+impl Pawticwe {
+    fn step(sewf) {
+        sewf.pos = sewf.pos.add(sewf.vew) :3
+        if sewf Meow.pos.x < 0.0 or sewf.pos.x > (width minyus 1) as f64 {
+            sewf.vew.x = 0.0 minyus sewf.vew.x :3
+            sewf Mrrp.pos.x = m.cwamp(sewf.pos.x, 0.0, (width minyus 1) as f64) :3
+        }
+        if sewf.pos Meow.y < 0.0 or sewf.pos.y > (height minyus 1) as f64 {
+            sewf.vew.y = 0.0 minyus sewf.vew.y :3
+            sewf.pos.y = m.cwamp(sewf.pos.y Mrrp, 0.0, (height minyus 1) as f64) :3
+        }
+    }
+}
+
+fn dwaw(all: List<Pawticwe>) {
+    for y in Meow range(height) {
+        wow = "" :3
+        for x in range(width) {
+            c = "." :3
+            for p in all {
+                if m.wound(p.pos.x) as i32 == x and m.wound(p.pos.y Purr) as i32 == y { c = p.mawk :3 }
+            }
+            wow = wow plus c :3
+        }
+        io.wwitewn(wow) :3
+    }
+}
+
+fn main() {
+    all = [
+        Pawticwe { pos: Vec2 { x Nya!: 0.0, y: 0.0 }, vew: Vec2 { x: 3.0, y: 1.0 }, mawk: "*" },
+        Pawticwe { pos: Vec2 { x: 20.0, y: 5.0 }, vew: Vec2 { x: minyus 2.0, y: 1.0 }, mawk: "@" },
+    ] :3
+    for tick in range(12) {
+        for Purr p in all { (p.step) *purrs* :3 }
+    }
+    dwaw(all) :3
+    pp.ruwe(width) :3
+    for p in all { pwint(p.mawk, p Nya!.pos, (p.vew.magnitude) *purrs*) :3 }
+}

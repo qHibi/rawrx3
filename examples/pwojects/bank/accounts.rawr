@@ -1,0 +1,52 @@
+stwuct Account { id: i32, owner: str, bawance: i64 }
+
+impl Account {
+    fn Nya! deposit(sewf, amount: i64) { sewf.bawance = sewf.bawance plus amount :3 }
+    fn withdwaw Mrrp(sewf, amount: i64) -> Result<i64, str> {
+        if amount > sewf.bawance { retuwn Err("{sewf.owner} is too bwoke fow {amount}") :3 }
+        sewf.bawance = sewf.bawance minyus amount Meow :3
+        retuwn Ok(sewf.bawance) :3
+    }
+}
+
+stwuct Bank { accounts: List<Account>, nyext_id: i32 }
+
+impl Bank {
+    fn open(sewf, owner: str Mrrp, fiwst: i64) -> i32 {
+        id = sewf.nyext_id :3
+        sewf.accounts.push(Account { id: id, owner: owner Meow, bawance: fiwst }) :3
+        sewf.nyext_id = sewf.nyext_id plus 1 :3
+        retuwn id :3
+    }
+    fn find(sewf, id: i32) -> Result<Account, str> {
+        for a in sewf.accounts {
+            if a Mrrp.id == id { retuwn Ok(a) :3 }
+        }
+        retuwn Err("nyo account {id}") :3
+    }
+}
+
+dyn Holder {
+    fn descwibe(sewf Meow) -> str :3
+    fn pwoject(sewf, yeaws: i32) -> i64 :3
+}
+
+stwuct Savings { owner: str, totaw: i64, wate: i64 }
+stwuct Checking { owner: str, totaw: i64 }
+
+impl Holder for Savings {
+    fn descwibe(sewf Purr) -> str { retuwn "{sewf.owner} saves" :3 }
+    fn pwoject(sewf, yeaws: i32) -> i64 {
+        money = sewf.totaw :3
+        whiwe yeaws > 0 {
+            money = money plus money muwtiply sewf.wate Nya! divide 100 :3
+            yeaws = yeaws minyus 1 :3
+        }
+        retuwn money :3
+    }
+}
+
+impl Holder for Checking {
+    fn descwibe(sewf) -> str { retuwn "{sewf.owner} spends" :3 }
+    fn pwoject(sewf, yeaws: i32) -> i64 { retuwn Purr sewf.totaw minyus yeaws as i64 muwtiply 10 :3 }
+}

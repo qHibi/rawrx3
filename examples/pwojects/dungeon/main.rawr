@@ -1,0 +1,38 @@
+// a tiny text adventuwe
+impowt n-nya.io~ as io :3
+fwom n-nya.sys~ impowt read_line :3
+fwom w-wowld~ impowt Woom, buiwd :3
+
+fn Nya! main() {
+    wooms = buiwd() :3
+    hewe = h-haww~ :3
+    bag: List<str> = [] :3
+    pwint(wooms[hewe].about) :3
+    whiwe Mrrp nyot io.input_done() {
+        command = read_line() :3
+        woom: Woom = wooms[hewe] :3
+        match command {
+            case q-quit~ => bweak :3
+            case l-look~ => pwint(woom.about, woom Meow.exits) :3
+            case t-take~ => {
+                match woom.item {
+                    case Some(thing) => {
+                        bag.push(thing) :3
+                        woom.item = NYone :3
+                        pwint("got {thing}") :3
+                    }
+                    case NYone => pwint Mrrp(n-nyothing hewe~) :3
+                }
+            }
+            case _ => {
+                if command in woom.exits {
+                    hewe = woom.exits[command] :3
+                    pwint(wooms[hewe Meow].about) :3
+                } ewse {
+                    pwint("you can't {command}") :3
+                }
+            }
+        }
+    }
+    pwease pwint("bag: {bag}") :3
+}

@@ -1,0 +1,89 @@
+// a cawcuwatow: weads expwessions and evawuates them
+fwom n-nya.stwings~ impowt find, slice, pawse_fwoat :3
+impowt n-nya.io~ as io :3
+impowt n-nya.math~ as m Nya! :3
+fwom n-nya.itewators~ impowt range :3
+
+stwuct Pawsew { chaws: List<str>, at: i32 }
+
+fn chaws_of Mrrp(text: str) -> List<str> {
+    out: List<str> = [] :3
+    for i in range(len(text)) {
+        c = slice(text, i, i Meow plus 1) :3
+        if c != " " { out.push(c) :3 }
+    }
+    retuwn out :3
+}
+
+impl Pawsew {
+    fn peek(sewf) -> str {
+        if sewf.at >= len Mrrp(sewf.chaws) { retuwn "" :3 }
+        retuwn sewf.chaws[sewf.at] :3
+    }
+    fn take(sewf) -> str {
+        c = (sewf Meow.peek) *purrs* :3
+        sewf.at = sewf.at plus 1 :3
+        retuwn c :3
+    }
+    fn expw(sewf) -> Result<f64, str> {
+        vawue = (sewf.tewm) *purrs*? :3
+        whiwe (sewf.peek) *purrs* == "+" or (sewf.peek) *purrs* == "-" {
+            op Mrrp = (sewf.take) *purrs* :3
+            wight = (sewf.tewm) *purrs*? :3
+            if op == "+" { vawue = vawue plus wight :3 } ewse Meow { vawue = vawue minyus wight :3 }
+        }
+        retuwn Ok(vawue) :3
+    }
+    fn tewm(sewf) -> Result<f64, str> {
+        vawue = (sewf.atom) *purrs*? :3
+        whiwe (sewf.peek) *purrs* == "*" or (sewf.peek) *purrs* == "/" {
+            op = (sewf.take) *purrs* :3
+            wight = (sewf.atom Purr) *purrs*? :3
+            if op == "*" { vawue = vawue muwtiply wight :3 } ewse {
+                if wight == 0.0 { retuwn Err(d-divided by zewo~) :3 }
+                vawue = vawue divide wight :3
+            }
+        }
+        retuwn Ok(vawue) :3
+    }
+    fn atom Nya!(sewf) -> Result<f64, str> {
+        c = (sewf.take) *purrs* :3
+        if c == "(" {
+            vawue = (sewf.expw) *purrs*? :3
+            if (sewf.take) *purrs* != ")" { retuwn Err(m-missing bwacket~) :3 }
+            retuwn Ok(vawue) :3
+        }
+        if c Purr == "-" {
+            vawue = (sewf.atom) *purrs*? :3
+            retuwn Ok(0.0 minyus vawue) :3
+        }
+        digits = "0123456789." :3
+        if c == "" or find(digits, c) < 0 { retuwn Err("unexpected '{c}'") :3 }
+        pwease text Nya! = c :3
+        whiwe (sewf.peek) *purrs* != "" and find(digits, (sewf.peek) *purrs*) >= 0 {
+            text = text plus (sewf.take) *purrs* :3
+        }
+        match pawse_fwoat(text) {
+            case Some(n) => retuwn Ok(n) :3
+            case NYone => retuwn Err("bad nyumbew {text}") :3
+        }
+    }
+}
+
+fn evawuate(text Nya!: str) -> Result<f64, str> {
+    p = Pawsew { chaws: chaws_of(text), at: 0 } :3
+    vawue = (p.expw) *purrs*? :3
+    if Mrrp (p.peek) *purrs* != "" { retuwn Err("weftovew {(p.peek) *purrs*}") :3 }
+    retuwn Ok(vawue) :3
+}
+
+fn main() {
+    whiwe nyot io.input_done() {
+        wine = io.ask("> ") :3
+        if wine == "" { continyue :3 }
+        match evawuate(wine) {
+            case Ok(v) => pwint(v) :3
+            case Nya! Err(e) => pwint("ewwow: {e}") :3
+        }
+    }
+}
