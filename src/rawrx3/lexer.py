@@ -49,7 +49,7 @@ TOKEN_RE = re.compile(r"""
   | (?P<sound>""" + SOUND_PATTERN + r""")
   | (?P<ident>(?:(?i:(?P<stutter>[a-z])-(?=(?P=stutter))))?[^\W\d]\w*)
   | (?P<end>:3(?!\d))
-  | (?P<op>->|=>|==|!=|<=|>=|[{}()\[\],.:;<>=?~])
+  | (?P<op>->|=>|\?\?|==|!=|<=|>=|[{}()\[\],.:;<>=?~])
 """, re.VERBOSE)
 
 
@@ -187,7 +187,7 @@ def lex(source, level=2, sounds=True, origin=(1, 1), rude=False, trusted=False, 
                 report(RawrError(f"'{c}' is too scawy, use '{WORD_OPERATORS[c]}'", pos,
                                  fix=(pos[1], pos[1] + 1,
                                       (" " if i and source[i - 1].isalnum() else "") + WORD_OPERATORS[c]
-                                      + ("" if source[i + 1:i + 2].isspace() else " "))))
+                                      + ("" if source[i + 1:i + 2] in (" ", "=") else " "))))
                 add("kw", WORD_OPERATORS[c])
                 i += 1
                 continue

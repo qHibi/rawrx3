@@ -66,7 +66,7 @@ def test_program(run, source, expected):
 
 
 @pytest.mark.parametrize("source, message", [
-    ('panic(o-oh~) :3', "panic >w< : oh"),
+    ('panic(o-oh~) :3', ": oh"),
     ("x: i32 = 2147483647 :3\nx = x plus 1 :3", "integew ovewflow"),
     ("x: u32 = 0 :3\nx = x minyus 1 :3", "integew ovewflow"),
     ("x = 0 :3\ny = 1 divide x :3", "divided by zewo"),

@@ -363,3 +363,14 @@ references are not callable.
 `examples/pwojects/` has a todo list, a bank, a calculator, a word counter (with a C++ header),
 a particle simulation and a small text adventure. Each runs with
 `rawrx3 run examples/pwojects/<name>/main.rawr`.
+
+## Operators and list methods
+
+- `x plus= 1 :3`, and `minyus=`, `muwtiply=`, `divide=`, `moduwo=`.
+- `a if cond ewse b`
+- `maybe ?? fallback`: the left side is a `T?`; the right side only runs when it is `NYone`.
+- `m[key] = value` adds a new key to a `HashMap`.
+- `for c in (text.itewate) *purrs*` goes through the characters of a string.
+- `(list.sowt) *purrs*` returns `Result<List<T>, str>`, a bubble sorted copy.
+- `list.extend(other)` returns `Result<List<T>, str>`, a new list with both.
+- Panics name the line: `panic >w< at main.rawr:12 : divided by zewo`.

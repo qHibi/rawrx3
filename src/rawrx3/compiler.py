@@ -79,6 +79,11 @@ def source_of(node):
     return "object"
 
 
+def cliteral(text):
+    data = text.encode("utf-8", "surrogatepass")
+    return '"' + "".join(chr(b) if 32 <= b < 127 and b not in (34, 92, 63) else f"\\{b:03o}" for b in data) + '"'
+
+
 def cstring(text):
     data = text.encode("utf-8", "surrogatepass")
     out = "".join(chr(b) if 32 <= b < 127 and b not in (34, 92, 63) else f"\\{b:03o}" for b in data)
@@ -570,12 +575,21 @@ class Compiler:
             self.stmt(s)
         self.ctx.scopes.pop()
 
+    def mark(self, node):
+        """Remember the line, for panics."""
+        if not node.mod.trusted:
+            name = os.path.basename(node.mod.path) if node.mod.path else "wine"
+            self.emit(f"rawr::here() = {cliteral(f'{name}:{node.pos[0]}')};")
+
     def stmt(self, s):
         """Each statement gets its own C++ scope, so temporaries drop their
         references right away. Variables it declares are hoisted out of it."""
         outer, self.hoisted = getattr(self, "hoisted", []), []
         ctx, start = self.ctx, len(self.ctx.lines)
         depth, loops = len(ctx.scopes), ctx.loops
+
+        if not s.mod.trusted:  # panics in the stdlib blame the line that called it
+            self.mark(s)
 
         def work():
             try:
@@ -604,21 +618,97 @@ class Compiler:
     def s_Assign(self, s):
         target = s.target
         if target.kind == "Name":
-            if not self.exists(target.name, target):
+            if not s.op and not self.exists(target.name, target):
                 t, v = self.expr(s.value, None)
                 return self.declare(target.name, t, v, s)
             (t, cname), is_global = self.lookup(target.name, target)
             if is_global and not self.ctx.top and target.name not in self.ctx.writable:
                 err(f"write 'globaw {target.name} :3' befowe changing a globaw", s)
-            self.emit(f"{cname} = {self.value(s.value, t)};")
+            self.emit(f"{cname} = {self.assigned(s, t, cname)};")
             return
-        t, place = self.place(target)
-        v = self.value(s.value, t)
+        if target.kind == "Index" and not s.op:
+            ot, ov = self.expr(target.value, None)
+            if ot.name == "map":  # plain `m[k] = v` adds the key if it is new
+                key = self.value(target.index, ot.args[0])
+                self.emit(f"{ov}->init({key}, {self.value(s.value, ot.args[1])});")
+                return
+            t, place = self.place(target, (ot, ov))
+        else:
+            t, place = self.place(target)
+        v = self.assigned(s, t, place)
         self.emit(f"{place} = {v};")
 
-    def place(self, node):
-        """An assignable field or element. Evaluates the container first."""
-        ot, ov = self.expr(node.value, None)
+    def assigned(self, s, t, place):
+        """The new value for `place`: the right side, or `old op right`."""
+        if not s.op:
+            return self.value(s.value, t)
+        old = Node("Value", s.pos, type=t, code=self.tmp(t, place))
+        return self.value(Node("Binary", s.pos, op=s.op, left=old, right=s.value), t)
+
+    def e_Value(self, node, expected):
+        return node.type, node.code
+
+    def e_Ternary(self, node, expected):
+        cond = self.cond(node.cond)
+
+        def branch(e, hint):
+            start = len(self.ctx.lines)
+            t, v = self.expr(e, hint)
+            lines, self.ctx.lines[start:] = self.ctx.lines[start:], []
+            return t, v, lines
+
+        t1, v1, lines1 = branch(node.then, expected)
+        t2, v2, lines2 = branch(node.other, expected or (None if t1 == NULL else t1))
+
+        def optional(t):
+            return t if t.name in ("opt", "void") or t == NULL else Type("opt", (t,))
+
+        if expected is not None:
+            t = expected
+        elif t1 == NULL:
+            t = optional(t2)
+        elif t2 == NULL or (t2.name == "opt" and t2.args[0] == t1):
+            t = optional(t1)
+        else:
+            t = t1
+        if t in (VOID, NULL):
+            err("can't infew the type of this if expwession", node)
+        c1, c2 = self.coerce(t1, v1, t, node.then), self.coerce(t2, v2, t, node.other)
+        out = self.fresh()
+        self.emit(f"{self.cpp(t)} {out}{{}};")
+        self.emit(f"if ({cond}) {{")
+        self.ctx.lines += lines1
+        self.emit(f"{out} = {c1};")
+        self.emit("} else {")
+        self.ctx.lines += lines2
+        self.emit(f"{out} = {c2};")
+        self.emit("}")
+        return t, out
+
+    def e_Coalesce(self, node, expected):
+        hint = expected
+        if hint is not None and hint.name != "opt":
+            hint = Type("opt", (hint,))
+        t, v = self.expr(node.value, hint if node.value.kind != "Call" else None)
+        if t.name != "opt":
+            err(f"'??' needs a T? on the left, {t} is nyever NYone", node)
+        start = len(self.ctx.lines)
+        ot, ov = self.expr(node.other, t.args[0])
+        lines, self.ctx.lines[start:] = self.ctx.lines[start:], []
+        out_type = t if ot.name == "opt" or ot == NULL else t.args[0]
+        code = self.coerce(ot, ov, out_type, node.other)
+        out = self.fresh()
+        self.emit(f"{self.cpp(out_type)} {out}{{}};")
+        self.emit(f"if ({v}.has) {{ {out} = {v if out_type == t else v + '.v'}; }} else {{")
+        self.ctx.lines += lines
+        self.emit(f"{out} = {code};")
+        self.emit("}")
+        return out_type, out
+
+    def place(self, node, container=None):
+        """An assignable field or element. Evaluates the container first. The
+        element is looked up again when used, in case the container grew or shrank."""
+        ot, ov = container or self.expr(node.value, None)
         if node.kind == "Field":
             if ot.name != "struct" or node.name not in self.struct_insts[ot].fields:
                 err(f"{ot} has no fiewd '{node.name}'", node)
@@ -627,12 +717,13 @@ class Compiler:
             it, iv = self.expr(node.index, I32)
             if not is_int(it):
                 err("index must be an integew", node.index)
-            i = self.tmp(Type("u64"), f"{ov}->at({iv})")
-            return ot.args[0], f"{ov}->items[{i}]"
+            i = self.tmp(it, iv)
+            self.emit(f"(void){ov}->at({i});")
+            return ot.args[0], f"{ov}->items[{ov}->at({i})]"
         if ot.name == "map":
             key = self.value(node.index, ot.args[0])
-            i = self.tmp(Type("u64"), f"{ov}->at({key})")
-            return ot.args[1], f"{ov}->vals[{i}]"
+            self.emit(f"(void){ov}->at({key});")
+            return ot.args[1], f"{ov}->vals[{ov}->at({key})]"
         err(f"{ot} can't be indexed", node)
 
     def s_ExprStmt(self, s):
@@ -698,6 +789,7 @@ class Compiler:
     def s_If(self, s):
         for cond, body in s.arms:
             self.emit("{")
+            self.mark(cond)
             self.emit(f"if ({self.cond(cond)}) {{")
             self.block(body)
             self.emit("} else {")
@@ -707,6 +799,7 @@ class Compiler:
 
     def s_While(self, s):
         self.emit("while (true) {")
+        self.mark(s.cond)
         self.emit(f"if (!{self.cond(s.cond)}) break;")
         self.ctx.loops += 1
         self.block(s.body)
@@ -955,6 +1048,7 @@ class Compiler:
         ctx = self.ctx = Ctx(outer.env, ret, scope)
         ctx.scopes = outer.scopes + [scope]
         ctx.boxed, ctx.writable = outer.boxed, set(outer.writable)
+        ctx.lines.append("rawr::Where keep;")
         ctx.lines += boxes
         for s in node.body:
             self.stmt(s)
@@ -1447,6 +1541,20 @@ class Compiler:
         if t.name in ("list", "arr") and name == "has" and comparable(t.args[0]):
             check(1)
             return self.result(BOOW, f"{v}->has({self.value(args[0], t.args[0])})")
+        if t == STW and name == "itewate":
+            purr(0)
+            check(0)
+            return self.result(STRINGS, f"rawr::chars({v})")
+        if t.name == "list" and name == "sowt":
+            purr(0)
+            check(0)
+            if not (is_num(t.args[0]) or t.args[0] == STW):
+                err(f"can't sowt a {t}", node)
+            return self.result(Type("resuwt", (t, STW)), f"rawr::sorted({v})")
+        if t.name == "list" and name == "extend":
+            check(1)
+            other = self.value(args[0], t)
+            return self.result(Type("resuwt", (t, STW)), f"rawr::extended({v}, {other})")
         if t.name == "list" and name == "push":
             check(1)
             self.emit(f"{v}->items.push_back({self.value(args[0], t.args[0])});")
@@ -1479,6 +1587,8 @@ class Compiler:
         self.ctx = Ctx(env, ret, scope)
         self.ctx.boxed = boxed
         decls = [self.parameter(p, t, scope, boxes, boxed) for p, t in zip(fn.params, params)]
+        if not fn.mod.trusted:
+            self.ctx.lines.append("rawr::Where keep;")
         self.ctx.lines += boxes
         for s in fn.body:
             self.stmt(s)

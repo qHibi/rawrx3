@@ -51,10 +51,19 @@ inline bool colors(int fd) {
 #endif
     return forced || tty;
 }
+// the rawrx3 line that is running, for panics
+inline const char*& here() { static const char* at = ""; return at; }
+struct Where {  // gives the line back to the caller when a function returns
+    const char* at = here();
+    ~Where() { here() = at; }
+};
+
 [[noreturn]] inline void panic(const std::string& msg) {
     std::cout.flush();
     const bool on = colors(2);
-    std::fprintf(stderr, "%spanic >w< : %s%s\n", on ? "\033[1;91m" : "", msg.c_str(), on ? "\033[0m" : "");
+    const std::string at = *here() ? std::string(" at ") + here() : "";
+    std::fprintf(stderr, "%spanic >w<%s : %s%s\n", on ? "\033[1;91m" : "", at.c_str(), msg.c_str(),
+                 on ? "\033[0m" : "");
     std::exit(101);
 }
 
@@ -435,6 +444,39 @@ template <class T, long long N = -1> struct List : Obj {  // List<T> (N = -1) an
 template <class T, long long N = -1> Rc<List<T, N>> repeat(const T& v, long long n) {
     if (n < 0) panic("negative length");
     return Rc<List<T, N>>(new List<T, N>(std::vector<T>(static_cast<std::size_t>(n), v)));
+}
+
+inline Rc<List<std::string>> chars(const std::string& s) {  // one string per UTF-8 character
+    std::vector<std::string> out;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80 || out.empty()) out.emplace_back();
+        out.back() += static_cast<char>(c);
+    }
+    return Rc<List<std::string>>(new List<std::string>(std::move(out)));
+}
+
+template <class T> Res<Rc<List<T>>, std::string> sorted(const Rc<List<T>>& list) {  // bubble sort
+    std::vector<T> v = list->items;
+    if constexpr (std::is_floating_point_v<T>) {
+        for (T x : v)
+            if (x != x) return Res<Rc<List<T>>, std::string>::err("can't sowt nyot-a-nyumbew");
+    }
+    bool swapped = true;
+    for (std::size_t end = v.size(); swapped && end > 1; --end) {
+        swapped = false;
+        for (std::size_t i = 1; i < end; ++i)
+            if (v[i] < v[i - 1]) { std::swap(v[i], v[i - 1]); swapped = true; }
+    }
+    return Res<Rc<List<T>>, std::string>::ok(Rc<List<T>>(new List<T>(std::move(v))));
+}
+
+template <class T>
+Res<Rc<List<T>>, std::string> extended(const Rc<List<T>>& a, const Rc<List<T>>& b) {  // a new list
+    if (a->items.size() + b->items.size() > 2147483647u)
+        return Res<Rc<List<T>>, std::string>::err("that list would be too big");
+    std::vector<T> v = a->items;
+    v.insert(v.end(), b->items.begin(), b->items.end());
+    return Res<Rc<List<T>>, std::string>::ok(Rc<List<T>>(new List<T>(std::move(v))));
 }
 
 template <class K> struct Hash {

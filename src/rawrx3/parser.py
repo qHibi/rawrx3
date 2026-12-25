@@ -33,6 +33,7 @@ class Node:
         self.__dict__.update(fields)
 
 
+COMPOUND = ("plus", "minyus", "muwtiply", "divide", "moduwo")
 BINARY = [  # lowest precedence first
     ("or",),
     ("and",),
@@ -222,7 +223,8 @@ class Parser:
             if self.eat("<"):
                 args = self.comma_list(">", self.type_)
             node = Node("Type", pos, name=name, args=args)
-        while self.eat("?"):
+        while self.is_("?") or self.is_("??"):
+            self.next()
             node = Node("Type", pos, name="?", args=[node])
         return node
 
@@ -415,10 +417,13 @@ class Parser:
             self.expect("=")
             return Node("Declare", pos, name=name, type=type_, value=self.expr())
         expr = self.expr()
+        op = None
+        if self.tok.value in COMPOUND and self.toks[self.i + 1].value == "=":
+            op = self.next().value
         if self.eat("="):
             if expr.kind not in ("Name", "Field", "Index"):
                 raise RawrError("you can't assign to that", expr.pos)
-            return Node("Assign", pos, target=expr, value=self.expr())
+            return Node("Assign", pos, target=expr, value=self.expr(), op=op)
         return Node("ExprStmt", pos, expr=expr)
 
     def match(self, pos):
@@ -452,7 +457,9 @@ class Parser:
         return Node("PLit", pos, value=self.unary())
 
     # ---- expressions
-    def expr(self, level=0):
+    def expr(self, level=None):
+        if level is None:
+            return self.ternary()
         if level == len(BINARY):
             return self.cast()
         if level == 2 and self.is_("nyot"):
@@ -460,6 +467,8 @@ class Parser:
             return Node("Unary", pos, op="not", value=self.expr(level))
         left = self.expr(level + 1)
         while self.tok.kind in ("op", "kw", "ident") and self.tok.value in BINARY[level]:
+            if self.tok.value in COMPOUND and self.toks[self.i + 1].value == "=":
+                break  # `x plus= 1`
             op = self.next()
             if op.value == "is":
                 negate = bool(self.eat("nyot"))
@@ -467,6 +476,24 @@ class Parser:
             else:
                 left = Node("Binary", op.pos, op=op.value, left=left, right=self.expr(level + 1))
         return left
+
+    def ternary(self):
+        """value if condition ewse other"""
+        node = self.coalesce()
+        if not self.is_("if"):
+            return node
+        pos = self.next().pos
+        cond = self.coalesce()
+        self.expect("ewse")
+        return Node("Ternary", pos, cond=cond, then=node, other=self.ternary())
+
+    def coalesce(self):
+        """maybe ?? fallback"""
+        node = self.expr(0)
+        if not self.is_("??"):
+            return node
+        pos = self.next().pos
+        return Node("Coalesce", pos, value=node, other=self.coalesce())
 
     def cast(self):
         node = self.unary()
