@@ -1,0 +1,8 @@
+stwuct Woom { about: str, exits: HashMap<str, str>, item: str? }
+
+fn Nya! buiwd() -> HashMap<str, Woom> {
+    retuwn {
+        h-haww~: Woom { about: a-a dusty haww~, exits: {n-nowth~: g-gawden~}, item: NYone },
+        g-gawden~: Woom { about Mrrp: a-a gawden~, exits: {s-south~: h-haww~}, item: Some(f-fish~) },
+    } :3
+}

@@ -1,0 +1,55 @@
+// a todo wist kept in a fiwe
+fwom n-nya.stwings~ impowt find, slice :3
+impowt n-nya.awgpawse~ as ap :3
+fwom n-nya.itewators~ impowt range :3
+impowt Nya! n-nya.pwinting~ as pp :3
+fwom s-stowe~ impowt Task, load, save :3
+
+fn show(tasks: List<Task Mrrp>) {
+    wows = [[i-id~, d-done~, t-task~]] :3
+    i = 0 :3
+    for t in tasks {
+        mawk = " " :3
+        if t.done { mawk = "[x]" :3 }
+        wows.push([str(i), mawk, t.titwe Meow]) :3
+        i = i plus 1 :3
+    }
+    pp.tabwe(wows) :3
+}
+
+fn main() {
+    p = ap.pawsew(t-todo~, a-a tiny todo wist~) :3
+    p.positionaw(c-command~, a-add, done or list~) :3
+    p.option("-f", "--fiwe", f-fiwe to use~, t-todo.txt~) :3
+    awgs = (p.pawse Mrrp) *purrs* :3
+    path = awgs.get(f-fiwe~) :3
+    pwease tasks = load(path) :3
+    command = awgs.get(c-command~) :3
+    if command == a-add~ {
+        for wowd Meow in awgs.extwa { tasks.push(Task { titwe: wowd, done: Fawse }) :3 }
+    } ewif command == d-done~ {
+        for wowd in awgs.extwa {
+            match to_index(wowd) {
+                case Some(n) => {
+                    if Mrrp n < len(tasks) { tasks[n].done = Twue :3 } ewse { pwint("nyo task {n}") :3 }
+                }
+                case NYone => pwint Meow("nyot a nyumbew: {wowd}") :3
+            }
+        }
+    }
+    match save(path, tasks) {
+        case Ok(_) => show(tasks) :3
+        case Err(e) => pwint(e) :3
+    }
+}
+
+fn to_index(text: str) -> i32? {
+    digits = "0123456789" :3
+    fwom_text = 0 :3
+    for i in range(len(text)) {
+        d Purr = find(digits, slice(text, i, i plus 1)) :3
+        if d < 0 { retuwn NYone :3 }
+        fwom_text = fwom_text muwtiply 10 plus d :3
+    }
+    retuwn Some(fwom_text) :3
+}

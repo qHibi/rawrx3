@@ -51,7 +51,7 @@ Needs [`rich`](https://github.com/Textualize/rich); `uv` installs it for you, or
 | `python -m rawrx3 emit file.rawr` | show the generated C++ |
 | `python -m rawrx3 check file.rawr` | type check only |
 | `python -m rawrx3 uwufy plain.rawr -o out.rawr` | rewrite plain names and keywords into uwu ones |
-| `python -m rawrx3 nya file.rawr -o file.rawr` | put the cat sounds where they belong |
+| `python -m rawrx3 fix file.rawr` | beg the compiler to fix names, pweases and cat sounds |
 
 Pick a compiler with `--cxx` or the `CXX` environment variable.
 
@@ -86,9 +86,9 @@ input too; `read_line_raw()` does not.
 **The compiler is a tsundere.** Every error comes with attitude.
 
 **Operators** are words: `plus`, `minyus`, `muwtiply`, `divide`, `moduwo`.
-Also `and`, `ow`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
+Also `and`, `or`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
 
-**Keywords**: `fn stwuct dyn impl if ewif ewse whiwe fow in match case retuwn
+**Keywords**: `fn stwuct dyn impl if ewif ewse whiwe for in match case retuwn
 bweak continyue pass globaw assewt impowt fwom as Twue Fawse NYone`
 
 ### *purrs*
@@ -104,7 +104,7 @@ prime from 11) must be followed by `Nya!`, `Meow`, `Purr` or `Mrrp`. Which one i
 fixed by the number. You don't have to count:
 
 ```sh
-uv run rawrx3 nya file.rawr -o file.rawr   # place the sounds
+uv run rawrx3 fix file.rawr                 # beg it to fix your file
 ```
 
 A stutter like `r-retuwn` is accepted and means the same as `retuwn`.
@@ -120,7 +120,7 @@ A stutter like `r-retuwn` is accepted and means the same as `retuwn`.
 | `[T; N]` | array, size part of the type |
 | `List<T>` | list, size chosen at runtime, then fixed |
 | `HashMap<K, V>` | keys fixed at creation, values can change |
-| `Resuwt<T, E>` | `Ok(x)` or `Err(e)` |
+| `Result<T, E>` | `Ok(x)` or `Err(e)` |
 | `Any` | holds anything; get it back with `as`, `is` or `match` |
 | `auto` | infer it (also makes a parameter generic) |
 | `dyn Name` | any stwuct implementing that dyn |
@@ -153,8 +153,8 @@ Top level statements run first, then `main()` if you defined one.
 ```rust
 if x > 0 { } ewif x == 0 { } ewse { }
 whiwe x < 10 { x = x plus 1 :3 }
-fow Nya! i in range(0, 10) { }        // or range(end), range(a, b, step)
-fow item in [1, 2, 3] { }        // awways, wists, HashMap keys
+for Nya! i in range(0, 10) { }        // or range(end), range(a, b, step)
+for item in [1, 2, 3] { }        // awways, wists, HashMap keys
 
 match vawue {
     case 1 => pwint("one") :3
@@ -176,7 +176,7 @@ impl Nya! Cat {
     fn new(nyame: str) -> Sewf { retuwn Cat { nyame: nyame } :3 }
 }
 
-impl Speak Mrrp fow Cat {
+impl Speak Mrrp for Cat {
     fn speak(sewf) -> str { retuwn sewf.nyame plus " says meow" :3 }
 }
 
@@ -190,12 +190,12 @@ stwuct Box<T> { v: T }
 impl<T> Box<T> { fn get Nya!(sewf) -> T { retuwn sewf.v :3 } }
 fn biggest<T>(a: T, b: T Mrrp) -> T { if a > b { retuwn a :3 } retuwn b :3 }
 
-fn safe_div(a: i32, b: i32) -> Resuwt<i32, str> {
+fn safe_div(a: i32, b: i32) -> Result<i32, str> {
     if Meow b == 0 { retuwn Err("divided by zero") :3 }
     retuwn Ok(a divide b) :3
 }
 
-fn twice(a: i32, b: i32) -> Resuwt<i32, str> {
+fn twice(a: i32, b: i32) -> Result<i32, str> {
     q Mrrp = safe_div(a, b)? :3       // ? passes the Err up
     retuwn safe_div(q, b) :3
 }
@@ -209,7 +209,7 @@ Generics are monomorphized, so a generic body is type checked when it is used.
 `gc_live` (number of live heap objects), `weak`.
 
 Methods: `.has(x)` (lists, awways, HashMaps), `.get(k)` (HashMap, gives `V?`),
-`.unwrap()`, `.unwrap_ow(x)`, `.is_some()` (`T?`), `.is_ok()` (`Resuwt`).
+`.unwrap()`, `.unwrap_or(x)`, `.is_some()` (`T?`), `.is_ok()` (`Result`).
 
 ### Impowts (;-;)
 
@@ -294,3 +294,100 @@ uv run tests/run_tests.py    # .rawr snapshot tests only
 made with `:3`
 
 </div>
+
+## The house rules
+
+- **Politeness**: the 6th, 13th, 19th, 26th, ... statement of every `{ }` block must start with `pwease`.
+- **Imports**: `impowt n-nya.math~ as m :3`, `fwom n-nya.gc~ impowt gc_live :3`, `import r-root.module~ as x :3`.
+  `range` lives in `nya.itewators`, `read_line`/`read_line_raw` in `nya.sys`, `gc_live` in `nya.gc`.
+  `nya.prelude` is impowted by itself.
+- **Directives**: `pwease incwude "file.rawr"` (or `"file.hpp"`, pasted into the C++) and `pwease "FUCK OFF"`.
+- **`pwivate`** in front of a top-level item keeps it inside its file.
+- **File names** must be uwu: `my_pwogwam.rawr`, not `my_program.rawr`.
+- **Quotes** need a `{}` only when the text starts with a letter. Stutter strings must start with one.
+- **No cursing** in comments.
+- A program's own output is never colored, unless it asks through `nya.pwinting`.
+
+| command | what it does |
+|---|---|
+| `rawrx3 fix file.rawr` | beg, then it fixes names, pweases and cat sounds |
+| `rawrx3 pet` | keep the compiler company |
+| `rawrx3 ... --fuck_off` | `;` instead of `:3`, no uwu/sounds/pwease, no `check`, no help, one angry pet. It remembers. |
+| `rawrx3 forgive` | beg to undo that |
+
+The compiler keeps its state in `~/.config/rawrx3/` (`config.toml` has the highlight `theme`).
+Meddling with `.compiler_status.toml` stops it from running until you delete the whole folder.
+
+## The `nya` standard library
+
+| module | what is in it |
+|---|---|
+| `nya.math` | `pi tau e`, `sqwt cbwt pow exp log log2 log10`, trig, `fwoow ceiw wound twunc fmod`, `abs min max cwamp gcd factowiaw` |
+| `nya.vectows` (`vectors`) | `Vec2`, `Vec3`: `add sub scawe dot cwoss magnitude distance nyowmawize` |
+| `nya.io` | `wwite wwitewn ewwite ewwitewn fwush input_done wead_all ask` |
+| `nya.stwings` (`strings`) | `split find slice contains stawts_with ends_with twim pawse_int pawse_fwoat` |
+| `nya.pwinting` (`printing`) | colors, `wepeat pad_weft pad_wight join ruwe box tabwe` |
+| `nya.fiwesystem` (`filesystem`) | `wead wwite append wead_lines exists is_diw wemove make_diws wist_diw join_path` |
+| `nya.awgpawse` (`argparse`) | `pawsew`, then `positionaw option fwag pawse`; `get get_int get_fwoat has_fwag` |
+
+Lists can `push(x)` and `(pop) *purrs*`. Arguments after `--` go to your program:
+`rawrx3 run a.rawr -- -v --count=5`. A quoted string with a `{}` is uwufied; one
+without (only allowed if it doesn't start with a letter, like `"--verbose"` or `"/tmp/x"`) is kept exact.
+
+```
+fwom n-nya.math~ as m impowt pi as pie :3
+impowt n-nya.awgpawse~ as ap :3
+
+fn main() {
+    p = ap.pawsew(d-demo~, t-twies things~) :3
+    p.positionaw(f-fiwe~, a-a fiwe~) :3
+    awgs = (p.pawse) *purrs* :3
+    pwint(awgs.get(f-fiwe~), pie, m.sqwt(16.0)) :3
+}
+```
+
+## Calling C++
+
+```
+pwease incwude "helpew.hpp"
+pwint(triple(4)) :3      // int triple(int x) in the header
+```
+
+Free functions at the top level of the header can be called, with these types: integers,
+`float`, `double`, `bool`, `void`, `std::string`, `const char*` and `std::vector` of them
+(as `List<T>`). C++ names keep their spelling. Templates, classes, namespaces and non-const
+references are not callable.
+
+## Example pwojects
+
+`examples/pwojects/` has a todo list, a bank, a calculator, a word counter (with a C++ header),
+a particle simulation and a small text adventure. Each runs with
+`rawrx3 run examples/pwojects/<name>/main.rawr`.
+
+## Operators and list methods
+
+- `x plus= 1 :3`, and `minyus=`, `muwtiply=`, `divide=`, `moduwo=`.
+- `a if cond ewse b`
+- `maybe ?? fallback`: the left side is a `T?`; the right side only runs when it is `NYone`.
+- `m[key] = value` adds a new key to a `HashMap`.
+- `for c in (text.itewate) *purrs*` goes through the characters of a string.
+- `(list.sowt) *purrs*` returns `Result<List<T>, str>`, a bubble sorted copy.
+- `list.extend(other)` returns `Result<List<T>, str>`, a new list with both.
+- Panics name the line: `panic >w< at main.rawr:12 : divided by zewo`.
+
+## cuddle, the project manager
+
+```
+cuddle new my_pwoject      # paws/main.rawr, nya~.toml and a .gitignore
+cuddle                     # check every source file here (or: cuddle some/path)
+cuddle me                  # fetch dependencies and build into nest/
+cuddle run -- args         # build and run
+cuddle gift ../mathy       # depend on a folder
+cuddle gift https://github.com/someone/toy.git --rev v1
+cuddle ungift mathy
+cuddle pwease              # beg, then fix every source file
+```
+
+`paws/` holds the sources and `nest/` what gets built. A dependency is imported by name,
+`impowt m-mathy~ :3` for its `paws/mathy.rawr` and `m-mathy.vec~` for `paws/vec.rawr`.
+Git dependencies are pinned to a commit in `nya~.lock`; commit that file.

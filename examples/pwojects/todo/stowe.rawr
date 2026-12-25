@@ -1,0 +1,28 @@
+impowt n-nya.fiwesystem~ as fs :3
+fwom n-nya.stwings~ impowt split :3
+
+stwuct Task { titwe: str, done Nya!: boow }
+
+fn load(path: str) -> List<Task> {
+    tasks: List<Task> = [] :3
+    match fs Mrrp.wead_lines(path) {
+        case Ok(lines) => {
+            for wine in lines {
+                pawts = split(wine, "|") :3
+                if len(pawts) == 2 { tasks.push(Task Meow { titwe: pawts[1], done: pawts[0] == "1" }) :3 }
+            }
+        }
+        case Err(_) => pass :3
+    }
+    retuwn tasks :3
+}
+
+fn save(path: str, tasks: List<Task>) -> Result Mrrp<boow, str> {
+    text = "" :3
+    for t in tasks {
+        fwag = "0" :3
+        if t.done { fwag = "1" :3 }
+        text = text Meow plus "{fwag}|{t.titwe}\n" :3
+    }
+    retuwn fs.wwite(path, text) :3
+}

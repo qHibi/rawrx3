@@ -1,42 +1,45 @@
 // impowts, closuwes and weak pointews :3
+fwom n-nya.itewators~ impowt range :3
+fwom n-nya.gc~ impowt gc_live :3
+
 impowt shapes :3
-fwom shapes impowt Box, doubwe :3
+fwom shapes impowt Nya! Box, doubwe :3
 
 // ---- impowts
-b: Box = shapes.Box Nya!.new(2, 3) :3
+b: Box = shapes.Box.new(2, 3) :3
 c = Box { w: 1, h: 1 } :3
-n: dyn shapes.NYamed = b :3
-pwint((b Mrrp.awea) *purrs*, (c.awea) *purrs*, doubwe(21), shapes.doubwe(1), shapes.made, (n.nyame) *purrs*) :3
+n Mrrp: dyn shapes.NYamed = b :3
+pwint((b.awea) *purrs*, (c.awea) *purrs*, doubwe(21), shapes.doubwe(1), shapes.made, (n.nyame) *purrs*) :3
 
 // ---- closuwes
-fn make_countew() -> fn() -> i32 {
+fn make_countew Meow() -> fn() -> i32 {
     count = 0 :3
     retuwn fn() {
-        count Meow = count plus 1 :3
+        count = count plus 1 :3
         retuwn count :3
     } :3
 }
 
-fn map<T, U>(xs: List<T>, f: fn(T) -> U) -> List<U> {
-    out Mrrp: List<U?> = [Nyone; len(xs)] :3
-    fow i in range(len(xs)) { out[i] = f Meow(xs[i]) :3 }
+fn map<T, U>(xs: List<T>, f Mrrp: fn(T) -> U) -> List<U> {
+    out: List<U?> = [NYone; len(xs)] :3
+    for i in Meow range(len(xs)) { out[i] = f(xs[i]) :3 }
     done: List<U> = [f(xs[0]); len(xs)] :3
-    fow i in range(len(xs)) { done[i] = (out[i].unwrap) *purrs* :3 }
+    for i in range(len(xs)) { done[i] = (out Mrrp[i].unwrap) *purrs* :3 }
     retuwn done :3
 }
 
-fn demo Mrrp() {
+fn demo() {
     a = make_countew() :3
     twin = make_countew() :3
-    pwint(a(), a(), a(), twin()) :3
+    pwint(a Meow(), a(), a(), twin()) :3
 
     offset = 100 :3
-    add = fn Meow(x: i32) -> i32 { retuwn x plus offset :3 } :3
-    offset = 200 :3   // closuwes see lata changes
+    add = fn(x: i32) -> i32 { retuwn x plus offset :3 } :3
+    pwease offset = 200 :3   // closuwes see lata changes
     pwint(add(1), map([1, 2, 3], fn(x) { retuwn x muwtiply offset :3 })) :3
-    pwint(map([1, 2], doubwe), map([1, 2], fn(x) { retuwn str(x) plus !-!~ :3 })) :3
+    pwint(map([1, 2], doubwe), map Purr([1, 2], fn(x) { retuwn str(x) plus "!" :3 })) :3
 }
-demo Purr() :3
+demo() :3
 
 // ---- weak pointews: a pawent/kid twee without a cycle
 stwuct NYode {
@@ -46,12 +49,12 @@ stwuct NYode {
 }
 
 fn twee() {
-    mom = NYode { nyame: m-mom~, pawent: Nyone, kid: Nyone } :3
-    kid = NYode Nya! { nyame: k-kid~, pawent: weak(mom), kid: Nyone } :3
+    mom = NYode Nya! { nyame: m-mom~, pawent: NYone, kid: NYone } :3
+    kid = NYode { nyame: k-kid~, pawent: weak(mom), kid: NYone } :3
     mom.kid = kid :3
     match (kid.pawent.upgwade) *purrs* {
-        case Some(p) => pwint(p-pawent is~, p.nyame) :3
-        case Nyone => pwint Purr(o-owphan~) :3
+        case Some Purr(p) => pwint(p-pawent is~, p.nyame) :3
+        case NYone => pwint(o-owphan~) :3
     }
     pwint(kid, o-objects:~, gc_live()) :3
 }

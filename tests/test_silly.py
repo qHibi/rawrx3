@@ -100,9 +100,10 @@ def test_purr_hints(source, hint):
     assert hint in compile_error(CAT + source)
 
 
-def test_nya_command_fixes_a_file(tmp_path):
+def test_fix_command_fixes_a_file(tmp_path, monkeypatch):
+    monkeypatch.setattr("rawrx3.begging.beg", lambda *a: True)
     path = tmp_path / "a.rawr"
     path.write_text(lines(25), encoding="utf-8")
     assert main(["check", str(path)]) == 1
-    assert main(["nya", str(path), "-o", str(path)]) == 0
+    assert main(["fix", str(path)]) == 0
     assert main(["check", str(path)]) == 0

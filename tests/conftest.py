@@ -10,6 +10,15 @@ from rawrx3.uwufy import add_sounds
 
 
 @pytest.fixture(autouse=True)
+def fresh_home(monkeypatch, tmp_path_factory):
+    """Every test gets a compiler that remembers nothing."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    return home
+
+
+@pytest.fixture(autouse=True)
 def plain_environment(monkeypatch):
     """Colors are decided per test, not by whoever runs the suite."""
     for name in ("FORCE_COLOR", "NO_COLOR", "TTY_COMPATIBLE", "COLUMNS"):

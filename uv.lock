@@ -3,6 +3,20 @@ revision = 3
 requires-python = ">=3.14"
 
 [[package]]
+name = "catppuccin"
+version = "3.0.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/af/2f7d67b046cc7afc9513a098193b083b26e9cd583aee502857bc56d9a996/catppuccin-3.0.0.tar.gz", hash = "sha256:acca44bcce1e2f7f6a3fcc467b12d6b4c3198cae350af1db98c134c0f5f8d612", size = 189221, upload-time = "2026-11-10T20:36:54.989Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f9/1c/0810c9df0a9ee7f0d5f46efd568d9d56d5828e1ea5246d3e178b00b2c8d1/catppuccin-3.0.0-py3-none-any.whl", hash = "sha256:d202ce675e5994a86479f11de6ed9a76912128b77a2cb2c3cd021fcd7224b938", size = 24126, upload-time = "2026-11-10T20:36:53.673Z" },
+]
+
+[package.optional-dependencies]
+pygments = [
+    { name = "pygments" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -89,6 +103,7 @@ name = "rawrx3"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "catppuccin", extra = ["pygments"] },
     { name = "rich" },
 ]
 
@@ -98,7 +113,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "rich", specifier = ">=13" }]
+requires-dist = [
+    { name = "catppuccin", extras = ["pygments"], specifier = ">=2" },
+    { name = "rich", specifier = ">=13" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]

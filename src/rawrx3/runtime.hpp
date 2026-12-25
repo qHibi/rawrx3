@@ -3,7 +3,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
+#include <cerrno>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <functional>
 #include <iostream>
 #include <string>
@@ -24,8 +29,11 @@
 
 namespace rawr {
 
+inline std::vector<std::string>& program_args() { static std::vector<std::string> a; return a; }
+
 // ---------------------------------------------------------------- colors
-// On for terminals. FORCE_COLOR=1 turns them on anywhere, NO_COLOR=1 turns them off.
+// Panics are colored on terminals. A program's own stdout is never colored,
+// unless it asks for it through nya.pwinting. NO_COLOR=1 turns everything off.
 inline bool colors(int fd) {
     const char* no = std::getenv("NO_COLOR");
     if (no && *no) return false;
@@ -43,17 +51,23 @@ inline bool colors(int fd) {
 #endif
     return forced || tty;
 }
-inline std::string paint(const std::string& s, const char* code) {
-    static const bool on = colors(1);
-    return on ? std::string("\033[") + code + "m" + s + "\033[0m" : s;
-}
+// the rawrx3 line that is running, for panics
+inline const char*& here() { static const char* at = ""; return at; }
+struct Where {  // gives the line back to the caller when a function returns
+    const char* at = here();
+    ~Where() { here() = at; }
+};
 
 [[noreturn]] inline void panic(const std::string& msg) {
     std::cout.flush();
     const bool on = colors(2);
-    std::fprintf(stderr, "%spanic >w< : %s%s\n", on ? "\033[1;91m" : "", msg.c_str(), on ? "\033[0m" : "");
+    const std::string at = *here() ? std::string(" at ") + here() : "";
+    std::fprintf(stderr, "%spanic >w<%s : %s%s\n", on ? "\033[1;91m" : "", at.c_str(), msg.c_str(),
+                 on ? "\033[0m" : "");
     std::exit(101);
 }
+
+inline std::string from_c(const char* s) { return s ? s : ""; }  // strings from C++ headers
 
 // ---------------------------------------------------------------- GC
 // shared by an object and its weak pointers; outlives the object if needed
@@ -95,7 +109,7 @@ struct Opt {
     T v{};
     static Opt some(T x) { Opt o; o.has = true; o.v = std::move(x); return o; }
     bool operator==(const Opt& o) const { return has == o.has && (!has || v == o.v); }
-    T get() const { if (!has) panic("unwrapped a Nyone value"); return v; }
+    T get() const { if (!has) panic("unwrapped a NYone value"); return v; }
 };
 
 template <class T, class E>
@@ -189,14 +203,14 @@ std::string str(T x) {
 template <class S> std::string str(const std::function<S>&) { return "<fn>"; }
 template <class T> std::string str(const Weak<T>& w) { return w.alive() ? "Weak(awive)" : "Weak(gone)"; }
 template <class T> std::string str(const Rc<T>& r) {
-    if (!r.p) return "Nyone";
+    if (!r.p) return "NYone";
     if (show_depth() > 8) return "...";
     ++show_depth();
     std::string s = r.p->show();
     --show_depth();
     return s;
 }
-template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "Nyone"; }
+template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "NYone"; }
 template <class T, class E> std::string str(const Res<T, E>& r) {
     return r.is_ok ? "Ok(" + str(r.v) + ")" : "Err(" + str(r.e) + ")";
 }
@@ -220,6 +234,43 @@ inline bool in(char c, const char* set) { for (; *set; ++set) if (low(c) == *set
 inline bool vowel(char c) { return in(c, "aeiouy"); }
 inline char w_of(char c) { return upper(c) ? 'W' : 'w'; }
 
+inline int min_gap(std::size_t n) { return n <= 5 ? 4 : n <= 8 ? 3 : 2; }
+inline bool digraph(const std::string& k, std::size_t i) {
+    if (i < 2) return false;
+    const std::string two = k.substr(i - 2, 2);
+    return two == "th" || two == "sh" || two == "ph";
+}
+inline bool liquid_onset(const std::string& k, std::size_t i) {
+    if (i == 0 || i + 1 >= k.size()) return false;
+    if ((k[i] != 'r' && k[i] != 'l') || !vowel(k[i + 1]) || k[i - 1] == 'w') return false;
+    return vowel(k[i - 1]) || in(k[i - 1], "bcdfgkpstvz") || digraph(k, i);
+}
+inline bool in_l_v_r_vv(const std::string& k, std::size_t i) {
+    for (std::size_t back : {std::size_t(0), std::size_t(2)}) {
+        if (i < back) continue;
+        const std::size_t a = i - back;
+        if (a + 4 < k.size() && k[a] == 'l' && vowel(k[a + 1]) && k[a + 2] == 'r' && vowel(k[a + 3]) && vowel(k[a + 4]))
+            return true;
+    }
+    return false;
+}
+inline bool eligible(const std::string& k, std::size_t i) {
+    const std::size_t n = k.size();
+    const char ch = k[i];
+    if (i == 0 || (ch != 'r' && ch != 'l') || (i == n - 1 && ch == 'r')) return false;
+    const char prev = k[i - 1], nxt = i + 1 < n ? k[i + 1] : '\0';
+    auto blocks = [](char c) { return c == 'w' || c == 'l' || c == 'r'; };
+    if (blocks(prev) || (nxt && blocks(nxt))) return false;
+    if (ch == 'l' && nxt && !vowel(nxt) && k.find('r') != std::string::npos) return false;
+    if (in_l_v_r_vv(k, i)) return false;
+    if (vowel(prev)) return true;
+    const bool ambiguous = k == "grow" || k == "brew" || k == "crow" || k == "draw" || k == "flea" || k == "free" ||
+                           k == "glow" || k == "pray" || k == "prod" || k == "slow" || k == "tray";
+    if (ch == 'r' && nxt && vowel(nxt) && (n >= 5 || (n == 4 && !ambiguous)))
+        return in(prev, "bcdfgkpstvz") || digraph(k, i);
+    return false;
+}
+
 inline std::string word(const std::string& s, int level) {
     const std::size_t n = s.size();
     bool any_alpha = false, any_lower = false;
@@ -239,46 +290,44 @@ inline std::string word(const std::string& s, int level) {
         if (title) out[0] = char(out[0] - 'a' + 'A');
         return out;
     }
-    for (const auto& row : table) if (key == row[1]) return s;
-    if (!any_lower && n <= 4 && key != "true" && key != "null" && key != "for") return s;
+    if (!any_lower && n <= 4) return s;
 
     std::string out = s;
     bool changed = false;
-    const bool done = key.find('w', 1) != std::string::npos;  // uwufy once
-    // doubled liquids between vowels
-    for (std::size_t i = 1; !done && !changed && i + 2 < n; ++i) {
-        char a = low(s[i]);
-        if (in(s[i - 1], "aeiou") && (a == 'l' || a == 'r') && low(s[i + 1]) == a && vowel(s[i + 2])) {
-            out[i] = w_of(s[i]);
-            out[i + 1] = w_of(s[i + 1]);
-            changed = true;
+    if (n > 2) {
+        // doubled liquids between vowels
+        for (std::size_t i = 1; i + 2 < n;) {
+            const char a = low(s[i]);
+            if (in(s[i - 1], "aeiou") && (a == 'l' || a == 'r') && low(s[i + 1]) == a && vowel(s[i + 2])) {
+                out[i] = w_of(s[i]);
+                out[i + 1] = w_of(s[i + 1]);
+                changed = true;
+                i += 2;
+            } else {
+                ++i;
+            }
         }
-    }
-    // an r after a consonant
-    int liquids = 0;
-    for (char c : key) liquids += c == 'r' || c == 'l';
-    for (std::size_t i = 1; !done && !changed && liquids <= 2 && i + 1 < n; ++i) {
-        if (low(s[i]) == 'r' && in(s[i - 1], "bcdfghjkmnpqstvz") && vowel(s[i + 1])) {
-            out[i] = w_of(s[i]);
-            changed = true;
-        }
-    }
-    // the rightmost liquid after a vowel (of each run of letters)
-    if (!done && !changed) {
-        bool later = false;
-        for (std::size_t i = n; i-- > 1;) {
-            if (!alpha(s[i])) { later = false; continue; }
-            if (!in(s[i], "rl") || !vowel(s[i - 1])) continue;
-            if (i + 1 < n && (low(s[i + 1]) == low(s[i]) || low(s[i + 1]) == 'w')) continue;
-            if (!later) { out[i] = w_of(s[i]); changed = true; }
-            later = true;
+        // right to left, within a length-scaled budget
+        if (!changed) {
+            const int budget = n < 7 ? 1 : 2;
+            int edits = 0;
+            std::size_t last = 0;
+            for (std::size_t i = n; i-- > 1 && edits < budget;) {
+                if (!eligible(key, i)) continue;
+                const bool override_gap = edits && last - i == 2 && liquid_onset(key, i) && liquid_onset(key, last);
+                if (!override_gap && edits && int(last - i) < min_gap(n)) continue;
+                out[i] = w_of(s[i]);
+                last = i;
+                ++edits;
+                changed = true;
+            }
         }
     }
     // ny
-    if (level >= 3 || (level == 2 && !changed && !done)) {
+    if (level >= 3 || (level == 2 && !changed)) {
         for (std::size_t i = 0; i + 1 < out.size(); ++i) {
             if (low(out[i]) == 'n' && !(i > 0 && in(out[i - 1], "nkg")) && in(out[i + 1], "aou")) {
-                out.insert(i + 1, 1, any_lower ? 'y' : 'Y');
+                out.insert(i + 1, 1, upper(out[i]) ? 'Y' : 'y');
                 break;
             }
         }
@@ -380,6 +429,12 @@ template <class T, long long N = -1> struct List : Obj {  // List<T> (N = -1) an
         return static_cast<std::size_t>(i);
     }
     bool has(const T& x) const { for (const auto& y : items) if (y == x) return true; return false; }
+    Opt<T> pop() {
+        if (items.empty()) return Opt<T>();
+        T last = items.back();
+        items.pop_back();
+        return Opt<T>::some(last);
+    }
     std::string show() const {
         std::string s = "[";
         for (std::size_t i = 0; i < items.size(); ++i) s += (i ? ", " : "") + str(T(items[i]));
@@ -389,6 +444,39 @@ template <class T, long long N = -1> struct List : Obj {  // List<T> (N = -1) an
 template <class T, long long N = -1> Rc<List<T, N>> repeat(const T& v, long long n) {
     if (n < 0) panic("negative length");
     return Rc<List<T, N>>(new List<T, N>(std::vector<T>(static_cast<std::size_t>(n), v)));
+}
+
+inline Rc<List<std::string>> chars(const std::string& s) {  // one string per UTF-8 character
+    std::vector<std::string> out;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80 || out.empty()) out.emplace_back();
+        out.back() += static_cast<char>(c);
+    }
+    return Rc<List<std::string>>(new List<std::string>(std::move(out)));
+}
+
+template <class T> Res<Rc<List<T>>, std::string> sorted(const Rc<List<T>>& list) {  // bubble sort
+    std::vector<T> v = list->items;
+    if constexpr (std::is_floating_point_v<T>) {
+        for (T x : v)
+            if (x != x) return Res<Rc<List<T>>, std::string>::err("can't sowt nyot-a-nyumbew");
+    }
+    bool swapped = true;
+    for (std::size_t end = v.size(); swapped && end > 1; --end) {
+        swapped = false;
+        for (std::size_t i = 1; i < end; ++i)
+            if (v[i] < v[i - 1]) { std::swap(v[i], v[i - 1]); swapped = true; }
+    }
+    return Res<Rc<List<T>>, std::string>::ok(Rc<List<T>>(new List<T>(std::move(v))));
+}
+
+template <class T>
+Res<Rc<List<T>>, std::string> extended(const Rc<List<T>>& a, const Rc<List<T>>& b) {  // a new list
+    if (a->items.size() + b->items.size() > 2147483647u)
+        return Res<Rc<List<T>>, std::string>::err("that list would be too big");
+    std::vector<T> v = a->items;
+    v.insert(v.end(), b->items.begin(), b->items.end());
+    return Res<Rc<List<T>>, std::string>::ok(Rc<List<T>>(new List<T>(std::move(v))));
 }
 
 template <class K> struct Hash {
@@ -425,5 +513,98 @@ template <class K, class V> struct Map : Obj {  // fixed key set, insertion orde
         return s + "}";
     }
 };
+
+// ---------------------------------------------------------------- natives of the standard library
+namespace ny {
+#define RAWR_MATH(f) inline double f(double x) { return std::f(x); }
+RAWR_MATH(sqrt) RAWR_MATH(cbrt) RAWR_MATH(sin) RAWR_MATH(cos) RAWR_MATH(tan) RAWR_MATH(asin)
+RAWR_MATH(acos) RAWR_MATH(atan) RAWR_MATH(exp) RAWR_MATH(log) RAWR_MATH(log2) RAWR_MATH(log10)
+RAWR_MATH(floor) RAWR_MATH(ceil) RAWR_MATH(round) RAWR_MATH(trunc)
+#undef RAWR_MATH
+inline double pow(double a, double b) { return std::pow(a, b); }
+inline double atan2(double a, double b) { return std::atan2(a, b); }
+inline double fmod(double a, double b) { return std::fmod(a, b); }
+
+inline void write(const std::string& s) { std::cout << s; }
+inline void flush() { std::cout.flush(); }
+inline void ewrite(const std::string& s) { std::cout.flush(); std::cerr << s; }
+inline bool stdin_done() { return std::cin.peek() == std::char_traits<char>::eof(); }
+inline std::string read_all() {
+    return std::string(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
+}
+inline std::string paint(const std::string& s, const std::string& code) {  // asked for, so terminals get it
+    static const bool on = colors(1);
+    return on ? "\033[" + code + "m" + s + "\033[0m" : s;
+}
+
+inline std::filesystem::path file_path(const std::string& s) { return std::filesystem::u8path(s); }
+inline Opt<std::string> read_file(const std::string& path) {
+    std::error_code e;
+    if (!std::filesystem::is_regular_file(file_path(path), e)) return Opt<std::string>();
+    std::ifstream in(file_path(path), std::ios::binary);
+    if (!in) return Opt<std::string>();
+    return Opt<std::string>::some(std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()));
+}
+inline bool write_file(const std::string& path, const std::string& text, bool append) {
+    std::ofstream out(file_path(path), std::ios::binary | (append ? std::ios::app : std::ios::trunc));
+    out << text;
+    out.close();
+    return out.good();
+}
+inline bool exists(const std::string& p) { std::error_code e; return std::filesystem::exists(file_path(p), e); }
+inline bool is_dir(const std::string& p) { std::error_code e; return std::filesystem::is_directory(file_path(p), e); }
+inline bool remove(const std::string& p) { std::error_code e; return std::filesystem::remove(file_path(p), e); }
+inline bool mkdir(const std::string& p) {
+    std::error_code e;
+    std::filesystem::create_directories(file_path(p), e);
+    return !e && is_dir(p);
+}
+inline Rc<List<std::string>> list_dir(const std::string& p) {
+    std::vector<std::string> names;
+    std::error_code e;
+    for (std::filesystem::directory_iterator it(file_path(p), e), end; !e && it != end; it.increment(e))
+        names.push_back(it->path().filename().u8string());
+    std::sort(names.begin(), names.end());
+    return Rc<List<std::string>>(new List<std::string>(std::move(names)));
+}
+
+inline Rc<List<std::string>> args() { return Rc<List<std::string>>(new List<std::string>(program_args())); }
+inline void exit(int32_t code) { std::cout.flush(); std::exit(code); }
+
+inline Rc<List<std::string>> split(const std::string& s, const std::string& sep) {
+    std::vector<std::string> parts;
+    std::size_t from = 0;
+    for (std::size_t at; !sep.empty() && (at = s.find(sep, from)) != std::string::npos; from = at + sep.size())
+        parts.push_back(s.substr(from, at - from));
+    parts.push_back(s.substr(from));
+    return Rc<List<std::string>>(new List<std::string>(std::move(parts)));
+}
+inline int32_t find(const std::string& s, const std::string& part) {  // in characters, like len
+    const std::size_t at = s.find(part);
+    return at == std::string::npos ? -1 : static_cast<int32_t>(len(s.substr(0, at)));
+}
+inline std::string slice(const std::string& s, int32_t from, int32_t to) {
+    std::string out;
+    int32_t n = -1;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80) ++n;
+        if (n >= from && n < to) out += static_cast<char>(c);
+    }
+    return out;
+}
+inline Opt<int64_t> parse_int(const std::string& s) {
+    if (s.empty() || std::isspace(static_cast<unsigned char>(s[0]))) return Opt<int64_t>();
+    char* end = nullptr;
+    errno = 0;
+    const long long v = std::strtoll(s.c_str(), &end, 10);
+    return errno || end != s.c_str() + s.size() ? Opt<int64_t>() : Opt<int64_t>::some(v);
+}
+inline Opt<double> parse_float(const std::string& s) {
+    if (s.empty() || std::isspace(static_cast<unsigned char>(s[0]))) return Opt<double>();
+    char* end = nullptr;
+    const double v = std::strtod(s.c_str(), &end);
+    return end != s.c_str() + s.size() ? Opt<double>() : Opt<double>::some(v);
+}
+}  // namespace ny
 
 }  // namespace rawr

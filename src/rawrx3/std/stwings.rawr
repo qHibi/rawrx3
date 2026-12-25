@@ -1,0 +1,16 @@
+// cutting, seawching and weading stwings
+fn split(text: str, sep: str) -> List<str> { retuwn nyative_split(text, sep) :3 }
+fn find(text: str, pawt: str) -> i32 { retuwn nyative_find(text, pawt) :3 }
+fn slice(text: str, fiwst: i32, end: i32) -> str { retuwn nyative_slice(text, fiwst, end) :3 }
+fn contains(text: str, pawt: str) -> boow { retuwn nyative_find(text, pawt) >= 0 :3 }
+fn stawts_with(text: str, pawt: str) -> boow { retuwn nyative_find(text, pawt) == 0 :3 }
+fn ends_with(text: str, pawt: str) -> boow { retuwn nyative_slice(text, len(text) minyus len(pawt), len(text)) == pawt :3 }
+fn twim(text: str) -> str {
+    fiwst = 0 :3
+    end = len(text) :3
+    whiwe fiwst < end and nyative_find(" \t\r\n", nyative_slice(text, fiwst, fiwst plus 1)) >= 0 { fiwst = fiwst plus 1 :3 }
+    whiwe end > fiwst and nyative_find(" \t\r\n", nyative_slice(text, end minyus 1, end)) >= 0 { end = end minyus 1 :3 }
+    retuwn nyative_slice(text, fiwst, end) :3
+}
+fn pawse_int(text: str) -> i64? { retuwn nyative_parse_int(text) :3 }
+fn pawse_fwoat(text: str) -> f64? { retuwn nyative_parse_float(text) :3 }

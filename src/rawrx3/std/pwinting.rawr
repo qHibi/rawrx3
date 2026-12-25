@@ -1,0 +1,59 @@
+// pwetty pwinting. Cowors show up on tewminaws; NO_COLOR tuwns them off.
+fn wed(text: str) -> str { retuwn nyative_paint(text, "31") :3 }
+fn gween(text: str) -> str { retuwn nyative_paint(text, "32") :3 }
+fn yewwow(text: str) -> str { retuwn nyative_paint(text, "33") :3 }
+fn bwue(text: str) -> str { retuwn nyative_paint(text, "34") :3 }
+fn pink(text: str) -> str { retuwn nyative_paint(text, "95") :3 }
+fn cyan(text: str) -> str { retuwn nyative_paint(text, "36") :3 }
+fn bowd(text: str) -> str { retuwn nyative_paint(text, "1") :3 }
+
+fn wepeat(text: str, times: i32) -> str {
+    out = "" :3
+    whiwe times > 0 {
+        out = out plus text :3
+        times = times minyus 1 :3
+    }
+    retuwn out :3
+}
+fn pad_wight(text: str, width: i32) -> str { retuwn text plus wepeat(" ", width minyus len(text)) :3 }
+fn pad_weft(text: str, width: i32) -> str { retuwn wepeat(" ", width minyus len(text)) plus text :3 }
+
+fn join<T>(items: List<T>, sep: str) -> str {
+    out = "" :3
+    fiwst = Twue :3
+    for item in items {
+        if nyot fiwst { out = out plus sep :3 }
+        out = out plus str(item) :3
+        fiwst = Fawse :3
+    }
+    retuwn out :3
+}
+
+fn ruwe(width: i32) { nyative_write(wepeat("-", width) plus "\n") :3 }
+
+fn box(text: str) {
+    edge = "+" plus wepeat("-", len(text) plus 2) plus "+\n" :3
+    nyative_write(edge plus "| " plus text plus " |\n" plus edge) :3
+}
+
+// a tabwe whose cowumns line up; the fiwst wow is the headew
+fn tabwe(wows: List<List<str>>) {
+    widths: List<i32> = [] :3
+    for wow in wows {
+        i = 0 :3
+        for ceww in wow {
+            if i == len(widths) { widths.push(0) :3 }
+            if len(ceww) > widths[i] { widths[i] = len(ceww) :3 }
+            i = i plus 1 :3
+        }
+    }
+    for wow in wows {
+        wine = "" :3
+        i = 0 :3
+        for ceww in wow {
+            wine = wine plus pad_wight(ceww, widths[i] plus 2) :3
+            i = i plus 1 :3
+        }
+        nyative_write(wine plus "\n") :3
+    }
+}

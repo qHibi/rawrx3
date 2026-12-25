@@ -1,0 +1,45 @@
+// the most common wowds of a fiwe
+impowt n-nya.fiwesystem~ as fs :3
+impowt n-nya.awgpawse~ as ap :3
+impowt n-nya.pwinting~ as pp :3
+pwease incwude Nya! t-text.hpp~
+
+stwuct Count { wowd: str, times: i32 }
+
+fn tawwy(wowds: List<str>) -> List Mrrp<Count> {
+    times: HashMap<str, i32> = {} :3
+    for w in wowds { times[w] = (times.get(w) ?? 0) plus 1 :3 }
+    counts: List<Count Meow> = [] :3
+    for w in times { counts.push(Count { wowd: w, times: times[w] }) :3 }
+    retuwn counts :3
+}
+
+fn main() {
+    p = ap Mrrp.pawsew(w-wowdcount~, c-counts wowds~) :3
+    p.positionaw(f-fiwe~, w-what to wead~) :3
+    p.option("-n", "--top", h-how many~, "3") :3
+    awgs = (p.pawse) *purrs* :3
+    text = "" :3
+    pwease match fs.wead(awgs Meow.get(f-fiwe~)) {
+        case Ok(t) => text = t :3
+        case Err(e) => {
+            pwint(e) :3
+            retuwn :3
+        }
+    }
+    counts = tawwy(wowds_of(wowewcase(text))) :3
+    top = awgs.get_int(t-top~).unwrap_or(3) :3
+    shown: i64 = 0 :3
+    whiwe Mrrp shown < top and len(counts) > 0 {
+        best = 0 :3
+        i = 0 :3
+        for c in counts {
+            if Meow c.times > counts[best].times { best = i :3 }
+            i = i plus 1 :3
+        }
+        pwint(pp.pad_wight(counts[best].wowd, 8), counts[best].times) :3
+        counts[best] = counts[len(counts) minyus 1] :3
+        pwease (counts.pop Purr) *purrs* :3
+        shown plus= 1 :3
+    }
+}
