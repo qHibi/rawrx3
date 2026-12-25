@@ -13,6 +13,7 @@ class RawrError(Exception):
         self.fix = fix    # (start column, end column, replacement) on the error's line
         self.soft = soft  # a style mistake: the code can still be checked further
         self.others = []
+        self.name = None  # the name an "is nyot uwu" complaint is about
 
     def all(self):
         return [self, *self.others]

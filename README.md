@@ -344,3 +344,15 @@ fn main() {
     pwint(awgs.get(f-fiwe~), pie, m.sqwt(16.0)) :3
 }
 ```
+
+## Calling C++
+
+```
+pwease incwude "helpew.hpp"
+pwint(triple(4)) :3      // int triple(int x) in the header
+```
+
+Free functions at the top level of the header can be called, with these types: integers,
+`float`, `double`, `bool`, `void`, `std::string`, `const char*` and `std::vector` of them
+(as `List<T>`). C++ names keep their spelling. Templates, classes, namespaces and non-const
+references are not callable.

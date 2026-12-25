@@ -7,6 +7,7 @@ always left to right (C++ alone does not promise that).
 """
 import os
 
+from . import cheader
 from .errors import LIMIT as ERROR_LIMIT, RawrError, bundle
 from .modules import PRELUDE, RUDE_DIRECTIVE, load, std_exports
 from .parser import Node
@@ -130,6 +131,10 @@ class Compiler:
         self.level = level
         self.modules = modules
         self.problems, self.poisoned = [], set()
+        self.foreign = {}  # C++ functions from incwuded headers
+        for m in modules:
+            for text in m.cpp_includes:
+                self.foreign.update(cheader.functions(text))
         self.fns, self.structs, self.traits, self.impls = {}, {}, {}, {}
         self.counter = 0
         self.globals = {}
@@ -1250,6 +1255,8 @@ class Compiler:
             t, v = self.expr(func, None)
             return self.call_value(t, v, args, node)
         key = canon(func, name)
+        if key not in self.fns and name.split(".")[-1] in self.foreign:
+            return self.foreign_call(node, name.split(".")[-1], args)
         if key not in self.fns:
             err(f"unknown function '{name}'{self.hint(name, node)}", node)
         return self.call(self.fns[key], {}, f"f_{key}", ("f", key), args, node, expected)
@@ -1339,6 +1346,34 @@ class Compiler:
             err(f"'{name}' takes {len(params)} awgument(s)", node)
         values = [self.value(a, p) for a, p in zip(args, params)]
         return self.result(ret, f"rawr::ny::{name}({', '.join(values)})")
+
+    def foreign_call(self, node, name, args):
+        """Call a C++ function from an incwuded header, converting both ways."""
+        overloads = self.foreign[name]
+        usable = [f for f in overloads if not f.problem]
+        if not usable:
+            err(f"can't call the C++ function '{name}': {overloads[0].problem}", node)
+        fitting = [f for f in usable if f.required <= len(args) <= len(f.params)]
+        if not fitting:
+            err(f"'{name}' takes {len(usable[0].params)} awgument(s), got {len(args)}", node)
+        function, values = fitting[0], []
+        for a, p in zip(args, function.params):
+            v = self.value(a, p.type)
+            if p.type.name == "list":
+                v = f"std::vector<{p.cpp}>({v}->items.begin(), {v}->items.end())"
+            elif p.cpp == "char*":
+                v = f"{v}.c_str()"
+            values.append(v)
+        code, ret = f"::{name}({', '.join(values)})", function.ret
+        if ret.type.name == "list":
+            made = self.fresh("r")
+            self.emit(f"auto {made} = {code};")
+            item = self.cpp(ret.type.args[0])
+            code = (f"{self.cpp(ret.type)}(new {self.container(ret.type)}("
+                    f"std::vector<{item}>({made}.begin(), {made}.end())))")
+        elif ret.cpp == "char*":
+            code = f"rawr::from_c({code})"
+        return self.result(ret.type, code)
 
     def method_call(self, node, func, args, expected):
         base, name = func.value, func.name
@@ -1503,7 +1538,7 @@ class Compiler:
     def assemble(self, main_lines):
         with open(os.path.join(os.path.dirname(__file__), "runtime.hpp"), encoding="utf-8") as f:
             out = [f.read()]
-        out += [text for m in self.modules for text in m.cpp_includes]
+        out += [text.replace("#pragma once", "") for m in self.modules for text in m.cpp_includes]
         structs = list(self.struct_insts.values())
         out += [f"struct {s.cname};" for s in structs]
         out += [f"struct I_{mangle(n)};" for n in self.traits]

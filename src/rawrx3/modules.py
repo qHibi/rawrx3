@@ -2,6 +2,7 @@
 import os
 import re
 
+from .cheader import functions
 from .errors import RawrError
 from .parser import Module, parse
 from .uwufy import is_uwu, uwufy_identifier
@@ -131,4 +132,7 @@ def load(source, path=None, level=2, rude=False, problems=None):
 
     main = Module(source, path, level=level, rude=rude, problems=problems)
     visit(main, os.path.realpath(path) if path else "<main>")
+    # names that come from C++ keep their C++ spelling
+    foreign = {name for m in order for text in m.cpp_includes for name in functions(text)}
+    problems[:] = [p for p in problems if p.name not in foreign]
     return order

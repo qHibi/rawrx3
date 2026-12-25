@@ -9,6 +9,7 @@ import tempfile
 from rich.text import Text
 
 from . import begging, highlight, pet, state
+from .cheader import included_names
 from .compiler import compile_source
 from .console import fail, stderr, stdout
 from .errors import RawrError
@@ -30,12 +31,14 @@ def find_cxx(explicit=None):
     return None
 
 
-def build_binary(cpp_code, output, cxx, color=False):
+def build_binary(cpp_code, output, cxx, color=False, include_dir=None):
     with tempfile.TemporaryDirectory() as tmp:
         path = os.path.join(tmp, "out.cpp")
         with open(path, "w", encoding="utf-8") as f:
             f.write(cpp_code)
         flags = ["-fdiagnostics-color=always"] if color else []
+        if include_dir:
+            flags += ["-iquote", include_dir]
         return subprocess.run([cxx, "-std=gnu++17", "-O2", *flags, path, "-o", output],
                               capture_output=True, text=True)
 
@@ -136,7 +139,7 @@ def main(argv=None):
     if args.command == "fix":
         if not begging.beg(stderr(), os.path.basename(args.file)):
             return 1
-        fixed = fix_source(text)
+        fixed = fix_source(text, included_names(text, os.path.dirname(os.path.abspath(args.file))))
         if "\r\n" in source:
             fixed = fixed.replace("\n", "\r\n")
         if fixed == source:
@@ -177,7 +180,8 @@ def main(argv=None):
             output = args.output or stem + (".exe" if os.name == "nt" else "")
         if os.path.abspath(output) == os.path.abspath(args.file):
             return fail("output would overwrite the source file")
-        result = build_binary(code, output, cxx, color=stderr().is_terminal)
+        result = build_binary(code, output, cxx, color=stderr().is_terminal,
+                              include_dir=os.path.dirname(os.path.abspath(args.file)))
         if result.returncode:
             fail("the C++ compiler failed (this is a rawrx3 bug, or youw incwuded C++):")
             stderr().print(Text.from_ansi(result.stderr))

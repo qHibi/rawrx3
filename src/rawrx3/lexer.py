@@ -252,8 +252,10 @@ def lex(source, level=2, sounds=True, origin=(1, 1), rude=False, trusted=False, 
                 elif name != "impowt" and not is_uwu(name) and name not in reported:
                     reported.add(name)
                     hint = HINTS.get(name, uwufy_identifier(name))
-                    report(RawrError(f"'{name}' is not uwu enough, use '{hint}' instead", pos,
-                                     fix=(pos[1], pos[1] + len(text), hint)))
+                    complaint = RawrError(f"'{name}' is not uwu enough, use '{hint}' instead", pos,
+                                          fix=(pos[1], pos[1] + len(text), hint))
+                    complaint.name = name  # forgiven later if it is a C++ function
+                    report(complaint)
             if name in RESERVED:
                 extra = f", use '{HINTS[name]}'" if name in HINTS else ""
                 report(RawrError(f"'{name}' is a resewved keywowd{extra}", pos))

@@ -9,19 +9,19 @@ from .uwufy import (_placeholders, add_sounds, is_uwu, scan, strip_stutter,
                     uwufy_identifier)
 
 
-def _names(source):
+def _names(source, keep=frozenset()):
     """Rewrite only the names and keywords that are not uwu enough."""
     out = []
     for kind, text, _ in scan(source):
         if kind == "string" and text[0] in "\"'":
-            text = _placeholders(text, _names)
+            text = _placeholders(text, lambda code: _names(code, keep))
         elif kind == "ident":
             name = strip_stutter(text)
             if name == "import":
                 new = "impowt"
             elif name in RENAMED:
                 new = RENAMED[name]
-            elif name in RESERVED or name in HINTS or is_uwu(name):
+            elif name in keep or name in RESERVED or name in HINTS or is_uwu(name):
                 new = name
             else:
                 new = uwufy_identifier(name)
@@ -43,9 +43,10 @@ def _pweases(source):
     return "\n".join(lines)
 
 
-def fix_source(source):
+def fix_source(source, keep=frozenset()):
+    """`keep` holds names that must stay as they are (C++ functions)."""
     # pwease counts as a name for the sound schedule, so sounds go last
-    return add_sounds(_pweases(add_sounds(_names(source))))
+    return add_sounds(_pweases(add_sounds(_names(source, keep))))
 
 
 def write_atomically(path, text):

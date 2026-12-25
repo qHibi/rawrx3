@@ -58,6 +58,8 @@ inline bool colors(int fd) {
     std::exit(101);
 }
 
+inline std::string from_c(const char* s) { return s ? s : ""; }  // strings from C++ headers
+
 // ---------------------------------------------------------------- GC
 // shared by an object and its weak pointers; outlives the object if needed
 struct WeakCtl {
