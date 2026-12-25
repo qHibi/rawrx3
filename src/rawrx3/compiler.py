@@ -1254,22 +1254,6 @@ class Compiler:
             err(f"unknown function '{name}'{self.hint(name, node)}", node)
         return self.call(self.fns[key], {}, f"f_{key}", ("f", key), args, node, expected)
 
-    def color(self, t, v):
-        """C++ expression for the ANSI color pwint gives a value of type t."""
-        if t == BOOW:
-            return f'({v} ? "1;92" : "1;91")'
-        if is_num(t):
-            return '"93"'  # yellow
-        if t == STW:
-            return '"95"'  # pink
-        if t == ANY:
-            return '"94"'  # blue
-        if t == NULL or t.name in ("opt", "weak"):
-            return '"35"'  # purple
-        if t.name == "resuwt":
-            return f'({v}.is_ok ? "92" : "91")'
-        return '"96"'  # containers, stwucts, functions: cyan
-
     def builtin(self, node, name, args, expected):
         def count(n):
             if len(args) != n:
@@ -1281,13 +1265,9 @@ class Compiler:
                 err("this expwession has no vawue", a)
             return t, v, '"NYone"' if t == NULL else f"rawr::str({v})"
 
-        def colored(a):
-            t, v, text = shown(a)
-            return f"rawr::paint({text}, {self.color(t, v)})"
-
         if name == "pwint":
             # turned into text right away: a later awgument may change an earlier one
-            parts = [self.tmp(STW, colored(a)) for a in args]
+            parts = [self.tmp(STW, shown(a)[2]) for a in args]
             line = ' << " " << '.join(parts) if parts else '""'
             self.emit(f"std::cout << {line} << '\\n';")
             return VOID, ""

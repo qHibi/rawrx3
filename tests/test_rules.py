@@ -172,7 +172,10 @@ def test_every_mood_draws(mood):
         assert f"[{mood}]" in pet.draw(mood, str(key)).plain
 
 
-def test_the_cat_stretches():
-    ears, face, paws = pet.cat("*＞ω＜* ♡").split("\n")
-    assert len(ears) > len(pet.cat("^.^").split("\n")[0])
-    assert pet.cat("^.^", "/ᐠ [face] マ") == "/ᐠ ^.^ マ"
+@pytest.mark.parametrize("face, drawn", [
+    ("^.^", " /\\_/\\\n( ^.^ )\n >   <"),
+    ("˶˃⤙˂˶", " /\\_/\\\n(˶˃⤙˂˶)\n >   <"),
+    (",,>﹏<,,", " /\\____/\\\n(,,>﹏<,,)\n >      <"),
+])
+def test_the_cat(face, drawn):
+    assert pet.cat(face) == drawn

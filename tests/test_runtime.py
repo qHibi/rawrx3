@@ -88,29 +88,11 @@ def test_read_line_uwufies_input_and_raw_does_not(run):
     assert result.stdout == "Hewwo World\nHello World\n"
 
 
-@pytest.mark.parametrize("value, color", [
-    ("42", "93"), ("1.5", "93"), ('h-hi~', "95"), ("Twue", "1;92"), ("Fawse", "1;91"),
-    ("NYone", "35"), ("[1]", "96"), ("Some(1)", "35"),
-])
-def test_pwint_colors_by_type(run, value, color):
-    result = run(f"pwint({value}) :3", env={"FORCE_COLOR": "1"})
-    assert result.stdout.startswith(f"\033[{color}m") and result.stdout.endswith("\033[0m\n")
-
-
-def test_piped_output_is_plain(run):
-    assert "\033" not in run('pwint(1, a-a~) :3').stdout
-
-
-def test_no_color_wins(run):
-    result = run("pwint(1) :3", env={"FORCE_COLOR": "1", "NO_COLOR": "1"})
-    assert result.stdout == "1\n"
+@pytest.mark.parametrize("value", ["42", "1.5", "h-hi~", "Twue", "NYone", "[1]", "Some(1)"])
+def test_pwint_is_nyever_colored(run, value):
+    assert "\033" not in run(f"pwint({value}) :3", env={"FORCE_COLOR": "1"}).stdout
 
 
 def test_panic_is_colored(run):
     result = run('panic(x-x~) :3', env={"FORCE_COLOR": "1"})
     assert result.stderr.startswith("\033[1;91mpanic")
-
-
-def test_str_never_contains_color(run):
-    result = run("s = str(1) :3\npwint(len(s)) :3", env={"FORCE_COLOR": "1"})
-    assert result.stdout == "\033[93m1\033[0m\n"

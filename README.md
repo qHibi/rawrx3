@@ -306,7 +306,7 @@ made with `:3`
 - **File names** must be uwu: `my_pwogwam.rawr`, not `my_program.rawr`.
 - **Quotes** need a `{}` only when the text starts with a letter. Stutter strings must start with one.
 - **No cursing** in comments.
-- A program's own output is plain. Set `FORCE_COLOR=1` for colors.
+- A program's own output is never colored, unless it asks through `nya.pwinting`.
 
 | command | what it does |
 |---|---|
