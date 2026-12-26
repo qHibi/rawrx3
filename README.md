@@ -418,8 +418,8 @@ cuddle new my_pwoject      # paws/main.rawr, nya~.toml and a .gitignore
 cuddle                     # check every source file here (or: cuddle some/path)
 cuddle me                  # fetch dependencies and build into tail/
 cuddle run -- args         # build and run
-cuddle gift ../mathy       # depend on a folder
-cuddle gift https://github.com/someone/toy.git --rev v1
+cuddle fetch ../mathy       # depend on a folder
+cuddle fetch https://github.com/someone/toy.git --rev v1
 cuddle take mathy
 cuddle pwease              # beg, then fix every source file
 ```
@@ -427,3 +427,14 @@ cuddle pwease              # beg, then fix every source file
 The folders are a catgirl: `paws/` holds the sources, `tail/` what gets built and `fur/` the fetched git toys. A dependency is imported by name,
 `impowt m-mathy~ :3` for its `paws/mathy.rawr` and `m-mathy.vec~` for `paws/vec.rawr`.
 Git dependencies are pinned to a commit in `nya~.lock`; commit that file.
+
+## Hew feewings
+
+These only change what she says, except nap time.
+
+- **Nap time:** from 2:00 to 6:00 she won't compile (`rawrx3` or `cuddle`). `cuddle gift chocowate` (or `plushie`, `fish`) keeps her up until 6.
+- **Grudges:** after `fuck_off`, begging gets the cute rules back, but she stays cold for 5 compiles for each time you did it.
+- **Jealousy:** she turns harsh when another language's file (`.py`, `.rs`, `.hpp`, ...) is in your project.
+- **Separation anxiety:** stay away 3 days and she asks where you were.
+- **Headpats:** fix a build after 5 failures in a row and she waits for `cuddle headpat` before admitting she's proud.
+

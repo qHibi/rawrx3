@@ -18,6 +18,8 @@ MOODS = {  # color, mark, faces, lines
              ["Admit it, you need me.", "Obviously I'm the cutest."]),
     "love": ("bright_magenta", "♡ ", ["♡.♡", "*＞ω＜* ♡", "> ˕ <"],
              ["I-I made this heart by accident.", "You're... okay. I guess."]),
+    "cold": ("blue", "❄ ", ["-_-", "¬_¬"], ["..."]),
+    "jealous": ("green", "💢", ["¬_¬", "•̀⤙•́"], ["Who was that?"]),
     "sleepy": ("bright_black", "zZ", ["-.-"],
                ["Five more minutes...", "Stay until I fall asleep. NOT that I care."]),
 }

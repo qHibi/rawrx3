@@ -16,7 +16,7 @@ from pathlib import Path
 
 from rich.text import Text
 
-from . import begging, highlight, pet, state
+from . import begging, heart, highlight, pet, state
 from .cheader import INCLUDE, included_names
 from .cli import GO_AWAY, build_binary, find_cxx
 from .compiler import compile_source
@@ -27,7 +27,7 @@ from .modules import RUDE_DIRECTIVE
 from .uwufy import is_uwu, uwufy_identifier
 
 MANIFEST, LOCK, SOURCES, BUILD, TOYS = "nya~.toml", "nya~.lock", "paws", "tail", "fur"
-COMMANDS = ("new", "me", "run", "gift", "take", "pwease")
+COMMANDS = ("new", "me", "run", "fetch", "take", "pwease", "gift", "headpat")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 REVISION = re.compile(r"[A-Za-z0-9._/][A-Za-z0-9._/-]*")
 
@@ -256,6 +256,11 @@ def check(path, rude):
         say("angry", "check", GO_AWAY[0])
         return 1
     files, project = source_files(path)
+    top = project.root if project else Path(path) if Path(path).is_dir() else Path(path).parent
+    visit = heart.Visit(stderr(), top, recursive=project is not None)
+    if not visit.awake():
+        return 1
+    visit.greet()
     packages = resolve(project) if project else {}
     included = set()  # files that awe pasted into anothew awe checked thewe
     for file in files:
@@ -266,11 +271,11 @@ def check(path, rude):
     checked = [f for f in files if f.resolve() not in included]
     broken = [f for f in checked if compile_one(f, rude, packages) is None]
     if broken:
-        say("angry", str(len(broken)), f"{len(broken)} of youw {len(checked)} files awe bwoken. "
-            "Don't touch me until you fix them!")
+        visit.done(False, "angry", str(len(broken)), f"{len(broken)} of youw {len(checked)} files awe bwoken. "
+                   "Don't touch me until you fix them!")
         return 1
     note("checked", f"{len(checked)} file(s), all good :3")
-    say("happy", "check", "Hmph. Nyothing wwong... this time.")
+    visit.done(True, "happy", "check", "Hmph. Nyothing wwong... this time.")
     return 0
 
 
@@ -279,10 +284,17 @@ def build(rude, cxx_name=None):
     project = Project.find()
     if not project.main.is_file():
         raise Problem(f"thewe is nyo {shown(project.main)} to build")
+    visit = heart.Visit(stderr(), project.root, recursive=True)
+    if not visit.awake():
+        return None
+    visit.greet()
     packages = resolve(project)
     code = compile_one(project.main, rude, packages)
     if code is None:
-        say("angry", project.name, "Don't touch me!" if rude else "D-don't touch me!! It doesn't even compile!")
+        if rude:
+            say("angry", project.name, "Don't touch me!")
+        else:
+            visit.done(False, "angry", project.name, "D-don't touch me!! It doesn't even compile!")
         return None
     cxx = find_cxx(cxx_name)
     if not cxx:
@@ -293,17 +305,39 @@ def build(rude, cxx_name=None):
     result = build_binary(code, output, cxx, color=stderr().is_terminal, include_dir=str(project.main.parent))
     if result.returncode:
         stderr().print(Text.from_ansi(result.stderr))
-        say("angry", project.name, "D-don't touch me!! The C++ compiler hated it!")
+        visit.done(False, "angry", project.name, "D-don't touch me!! The C++ compiler hated it!")
         return None
     note("built", shown(output))
     if rude:
         say("angry", project.name, "It built. Whatever.")
     else:
-        say("love", project.name, "I-I guess it's alright... b-but only because it was you. ♡")
+        visit.done(True, "love", project.name, "I-I guess it's alright... b-but only because it was you. ♡")
     return output
 
 
-def gift(toy, name, rev, force_git):
+def gift(present, rude):
+    if rude:
+        say("angry", "gift", "Keep youw pwesents. You know what you said.")
+        return 1
+    if present not in heart.PRESENTS:
+        if os.path.exists(present) or "://" in present or present.endswith(".git"):
+            raise Problem(f"gift is fow pwesents nyow, dependencies are 'cuddle fetch {present}'")
+        raise Problem(f"what is '{present}'? I like: {', '.join(heart.PRESENTS)}")
+    mood, line = heart.give(present)
+    say(mood, present, line)
+    return 0
+
+
+def headpat(rude):
+    if rude:
+        say("angry", "headpat", "Don't touch me.")
+        return 1
+    mood, line = heart.headpat()
+    say(mood, "headpat", line)
+    return 0
+
+
+def fetch_toy(toy, name, rev, force_git):
     project = Project.find()
     is_folder = os.path.isdir(toy) and not force_git
     if is_folder:
@@ -328,7 +362,7 @@ def gift(toy, name, rev, force_git):
     except BaseException:
         write_atomically(project.root / MANIFEST, before)
         raise
-    note("gifted", name)
+    note("fetched", name)
     stderr().print(f"use it with: impowt {name[0]}-{name}~ :3", markup=False)
     say("flustered", name, "F-for me?! It's not like I wanted it...")
     return 0
@@ -401,7 +435,9 @@ def parse(argv):
     sub.add_parser("new", help="make a pwoject").add_argument("path")
     for command, text in (("me", "fetch toys and build"), ("run", "build and run (args aftew --)")):
         sub.add_parser(command, help=text).add_argument("--cxx", help="C++ compiler")
-    give = sub.add_parser("gift", help="add a git wepo or folder as a dependency")
+    sub.add_parser("gift", help="give her a pwesent: " + ", ".join(heart.PRESENTS)).add_argument("present")
+    sub.add_parser("headpat", help="she earned it (ow you did)")
+    give = sub.add_parser("fetch", help="add a git wepo or folder as a dependency")
     give.add_argument("toy")
     give.add_argument("--name", help="what youw code calls it")
     give.add_argument("--rev", help="git tag, bwanch or commit")
@@ -435,8 +471,12 @@ def main(argv=None):
                 binary = build(rude, args.cxx)
                 stdout().file.flush()
                 return subprocess.run([binary, *extra]).returncode if binary else 1
+            case "fetch":
+                return fetch_toy(args.toy, args.name, args.rev, args.git)
             case "gift":
-                return gift(args.toy, args.name, args.rev, args.git)
+                return gift(args.present, rude)
+            case "headpat":
+                return headpat(rude)
             case "take":
                 return take(args.name)
             case "pwease":

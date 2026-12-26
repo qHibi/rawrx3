@@ -67,7 +67,7 @@ def test_folder_toy_with_its_own_toy(pwoject, cxx, capfd):
     toy(pwoject.parent / "helpew", "fn one() -> i32 { retuwn 1 :3 }\n")
     toy(pwoject.parent / "mathy", "impowt h-helpew~ :3\nfn twice(x: i32) -> i32 { retuwn x plus x :3 }\n",
         '[toys]\nhelpew = { path = "../helpew" }\n')
-    assert main(["gift", "../mathy"]) == 0
+    assert main(["fetch", "../mathy"]) == 0
     use(pwoject)
     assert main(["run"]) == 0
     assert "42" in capfd.readouterr().out
@@ -81,7 +81,7 @@ def test_git_toy_is_locked(pwoject, cxx, capfd):
     git(repo, "init", "-q")
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "one")
-    assert main(["gift", repo.as_uri()]) == 0
+    assert main(["fetch", repo.as_uri()]) == 0
     use(pwoject)
     (repo / "paws" / "mathy.rawr").write_text("fn twice(x: i32) -> i32 { retuwn 0 :3 }\n", encoding="utf-8")
     git(repo, "commit", "-qam", "two")
@@ -93,8 +93,8 @@ def test_git_toy_is_locked(pwoject, cxx, capfd):
 
 def test_bad_gift_leaves_the_manifest_alone(pwoject):
     before = (pwoject / "nya~.toml").read_text()
-    assert main(["gift", "no-such-thing"]) == 1
-    assert main(["gift", (pwoject / "nothing.git").as_uri()]) == 1
+    assert main(["fetch", "no-such-thing"]) == 1
+    assert main(["fetch", (pwoject / "nothing.git").as_uri()]) == 1
     assert (pwoject / "nya~.toml").read_text() == before
 
 

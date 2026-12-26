@@ -8,7 +8,7 @@ import tempfile
 
 from rich.text import Text
 
-from . import begging, highlight, pet, state
+from . import begging, heart, highlight, pet, state
 from .cheader import included_names
 from .compiler import compile_source
 from .console import fail, stderr, stdout
@@ -152,6 +152,14 @@ def main(argv=None):
         stderr().print(pet.draw("angry", "check", random.choice(GO_AWAY)))
         return 1
     try:
+        visit = heart.Visit(stderr(), os.path.dirname(os.path.abspath(args.file)))
+        if not visit.awake():
+            return 1
+        visit.greet()
+    except state.StateError as e:
+        stderr().print(str(e), style="bold red", markup=False)
+        return 1
+    try:
         code = compile_source(text, args.file, LEVELS[args.level], rude)
     except RawrError as e:
         if rude:
@@ -159,14 +167,15 @@ def main(argv=None):
             return 1
         stderr().print(e.rich(text, args.file, highlight.line))
         mood = "angry" if e.others else "hmph"
-        stderr().print(pet.draw(mood, e.msg, "Just beg me to 'rawrx3 fix' it..." if e.fix else None))
+        visit.done(False, mood, e.msg, "Just beg me to 'rawrx3 fix' it..." if e.fix else None)
         return 1
 
     if args.command == "check":
         stdout().print(Text("looks good :3", "bold green"))
-        stderr().print(pet.draw("happy", args.file))
+        visit.done(True, "happy", args.file)
         return 0
     if args.command == "emit":
+        visit.done(True, key=args.file)
         return show(code, args.output, "cpp")
 
     cxx = find_cxx(args.cxx)
@@ -185,7 +194,10 @@ def main(argv=None):
         if result.returncode:
             fail("the C++ compiler failed (this is a rawrx3 bug, or youw incwuded C++):")
             stderr().print(Text.from_ansi(result.stderr))
+            visit.done(False, key=args.file)
             return 1
+        if not rude:
+            visit.done(True, key=args.file)
         if args.command == "run":
             return subprocess.run([output, *extra]).returncode
     stdout().print(Text.assemble(("built ", "bold green"), (output, "bold cyan")))
