@@ -43,10 +43,34 @@ def _pweases(source):
     return "\n".join(lines)
 
 
+def _hints(source, keep):
+    """Apply the `+` line of every mistake that shows one."""
+    for _ in range(100):  # only so many awe wepowted at a time
+        module = Module(source)
+        try:
+            parse(module)
+            found = module.problems
+        except RawrError as error:
+            found = [*module.problems, *error.all()]
+        edits = {(e.pos[0], e.fix) for e in found if e.fix and not (e.module and e.module.path)}
+        lines, done = source.split("\n"), {}
+        for line, (start, end, new) in sorted(edits, reverse=True):
+            if lines[line - 1][start - 1:end - 1] in keep:
+                continue
+            if end <= done.get(line, end):  # ovewlapping ones wait fow the nyext wound
+                lines[line - 1] = lines[line - 1][:start - 1] + new + lines[line - 1][end - 1:]
+                done[line] = start
+        changed = "\n".join(lines)
+        if changed == source:
+            break
+        source = changed
+    return source
+
+
 def fix_source(source, keep=frozenset()):
     """`keep` holds names that must stay as they are (C++ functions)."""
     # pwease counts as a name for the sound schedule, so sounds go last
-    return add_sounds(_pweases(add_sounds(_names(source, keep))))
+    return add_sounds(_pweases(add_sounds(_hints(_names(source, keep), keep))))
 
 
 def write_atomically(path, text):

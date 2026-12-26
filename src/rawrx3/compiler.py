@@ -37,6 +37,8 @@ STR_METHODS = {
     "uppew": ((), STW, "rawr::ny::upper({0})"),
     "wowew": ((), STW, "rawr::ny::lower({0})"),
     "chaw_code": ((), I32, "rawr::ny::chaw_code({0})"),
+    "pawse_int": ((), Type("opt", (Type("i64"),)), "rawr::ny::parse_int({0})"),
+    "pawse_fwoat": ((), Type("opt", (F64,)), "rawr::ny::parse_float({0})"),
 }
 CHAR_AT = ("chaw_at", "chawAt", "charAt")
 FILTERS = ("fiwtew", "filter")

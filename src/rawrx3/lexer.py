@@ -263,7 +263,8 @@ def lex(source, level=2, sounds=True, origin=(1, 1), rude=False, trusted=False, 
             if name in RESERVED:
                 extra = f", use '{HINTS[name]}'" if name in HINTS else ""
                 report(RawrError(f"'{name}' is a resewved keywowd{extra}", pos))
-            add("kw" if name in KEYWORDS else "ident", name)
+            # fwom is only speciaw whewe an impowt stawts, so a fiewd can be cawwed it
+            add("kw" if name in KEYWORDS and name != "fwom" else "ident", name)
             names += 1
             if sounds and sound_at(names):
                 owed = (sound_at(names), names, text, pos)

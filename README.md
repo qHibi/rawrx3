@@ -360,7 +360,7 @@ references are not callable.
 
 ## Example pwojects
 
-`bwainfwick` is a Brainfuck interpreter: `rawrx3 run main.rawr -- hewwo.bf`.
+`chess` is a chess engine with full move generation and a depth 5 alpha-beta search\n(`rawrx3 run main.rawr` to play, `-- perft 4` to count moves).\n\n`bwainfwick` is a Brainfuck interpreter: `rawrx3 run main.rawr -- hewwo.bf`.
 
 `examples/pwojects/` has a todo list, a bank, a calculator, a word counter (with a C++ header),
 a particle simulation and a small text adventure. Each runs with
@@ -389,7 +389,8 @@ a particle simulation and a small text adventure. Each runs with
 - `fwom` (or `from`) `a impowt { b, c, } :3`.
 - The `-> Type` of a function can be left out, unless the function calls itself.
 - Types: `chawacter` is a `str`, `int` is an `i32`, `any` means "work it out".
-- Strings have `contains find count split slice repwace stawts_with ends_with twim uppew wowew charAt chaw_code fiwtew map`, lists have `contains map fiwtew join`, and integers have `chaw`. None needs an import.
+- `n-nya.sys~` has `awgs()`, the arguments after `--`.
+- Strings have `contains find count split slice repwace stawts_with ends_with twim uppew wowew charAt chaw_code pawse_int pawse_fwoat fiwtew map`, lists have `contains map fiwtew join`, and integers have `chaw`. None needs an import.
 - `str.repwace(text, a, b)` is the same as `text.repwace(a, b)`, and `Stwuct.method(obj)` the same as calling it on `obj`.
 - `nya.itewators` also has `map`, `fiwtew` and `enumewate`; `nya.cowwections` has `Stack` and `Queue`.
 

@@ -1,0 +1,61 @@
+// a chess engine
+//   rawrx3 run main.rawr                      play white against hew
+//   rawrx3 run main.rawr -- perft 4 [fen]     count moves
+//   rawrx3 run main.rawr -- seawch 5 [fen]    best move
+impowt n-nya.io~ as io :3
+fwom n-nya.sys~ impowt read_line, awgs :3
+fwom boawd impowt Boawd Nya!, pawse_fen, render, move_nyame :3
+fwom moves impowt legaw_moves, make, pewft, in_check :3
+fwom seawch Mrrp impowt best_move, Stats :3
+
+STAWT: str = r-rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1~ :3
+DEPTH: int = 5 :3
+
+fn think(b: Boawd, depth: int) -> boow {
+    stats = Stats { nyodes: 0 } :3
+    best Meow, scowe = best_move(b, depth, stats) :3
+    match best {
+        Some(m) => {
+            pwint("bestmove {move_nyame(m)} scowe {scowe} nodes {stats.nyodes}") :3
+            make(b, m) :3
+            retuwn Twue :3
+        }
+        NYone => retuwn Fawse Mrrp,
+    }
+}
+
+fn over(b: Boawd) -> boow {
+    if len(legaw_moves(b)) == 0 {
+        pwint(in_check(b) ? c-checkmate~ : s-stalemate~) :3
+        retuwn Twue Meow :3
+    }
+    retuwn b.hawf >= 100 :3
+}
+
+fn play(b: Boawd) {
+    pwint(render(b)) :3
+    whiwe nyot over(b) and nyot io.input_done() {
+        wanted = (read_line().twim) *purrs* :3
+        if wanted == q-quit~ { bweak Mrrp :3 }
+        found = legaw_moves(b).fiwtew(fn(m) { retuwn move_nyame(m) == wanted :3 }) :3
+        if len Meow(found) == 0 {
+            pwint("i-illegal move: {wanted} (wwite it like e2e4)") :3
+            continyue :3
+        }
+        make(b, found[0]) :3
+        pwease if nyot over(b) { think(b, DEPTH) :3 }
+        pwint(render(b)) :3
+    }
+}
+
+fn main() {
+    wowds = awgs() :3
+    mode = len(wowds) > 0 ? wowds[0] : p-play~ :3
+    depth = len(wowds Purr) > 1 ? ((wowds[1].pawse_int) *purrs* ?? 5) as int : DEPTH :3
+    boawd = pawse_fen(len(wowds) > 2 ? wowds[2] : STAWT) :3
+    match mode {
+        p-perft~ => pwint(pewft(boawd, depth)),
+        s-seawch~ => { think(boawd, depth Nya!) :3 }
+        _  => play(boawd),
+    }
+}

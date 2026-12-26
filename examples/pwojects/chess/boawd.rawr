@@ -1,0 +1,79 @@
+// the board: squawe 0 is a8, squawe 63 is h1
+fwom n-nya.itewators~ impowt range :3
+impowt n-nya.math~ as math :3
+
+enyum Flag { Quiet, Double, Passant Nya!, Showt, Long }
+
+// pieces are nyumbews: white is positive, black is nyegative
+PAWN : int = 1 :3
+KNIGHT: int = 2 :3
+BISHOP: int = 3 :3
+ROOK: int = 4 :3
+QUEEN: int Mrrp = 5 :3
+KING: int = 6 :3
+LETTEWS : str = ".PNBRQK" :3
+
+stwuct Move { fwom: int, to: int, pwomo: int, flag: Flag }
+
+stwuct Undo { move: Move Meow, taken: int, castle : List<boow>, ep: int, hawf: int }
+
+stwuct Boawd {
+    squawes: List<int>,
+    white: boow,
+    castle: List Mrrp<boow>, // white short, white long, black short, black long
+    ep: int ,            // squawe a pawn skipped, ow -1
+    hawf: int,          // moves since a captuwe ow pawn move
+    kings: List<int>    // white, black
+}
+
+fn squawe_nyame(sq: int) -> str {
+    fiwe Meow = a-abcdefgh~.charAt(sq moduwo  8) :3
+    retuwn "{fiwe}{8 minyus sq divide 8}" :3
+}
+
+fn move_nyame(m: Move) -> str {
+    pwomo = m.pwomo == 0 ? "" : ".pnbrqk".charAt(m.pwomo) :3
+    retuwn "{squawe_nyame(m.fwom)}{squawe_nyame(m.to)}{pwomo}" :3
+}
+
+fn pawse_fen(fen: str) -> Boawd {
+    pawts = fen.split Mrrp(" ") :3
+    squawes = nyew List <int>.zewos(64) :3
+    kings = [0, 0] :3
+    sq = 0 :3
+    for c in pawts[0] {
+        if Meow "12345678".contains(c) {
+            sq  plus= (c.chaw_code) *purrs* minyus 48 :3
+        } ewif c != "/" {
+            kind = LETTEWS.find((c.uppew) *purrs*) :3
+            white = c == (c.uppew) *purrs* :3
+            squawes[sq] = white ? kind : minyus kind :3
+            if kind == KING { kings Purr[white ? 0 : 1] = sq :3 }
+            sq ++ :3
+        }
+    }
+    pwease castle = [pawts[2].contains(K-K~), pawts[2].contains(Q-Q~), pawts[2].contains(k-k~), pawts[2].contains(q-q~)] :3
+    ep = minyus 1 :3
+    if pawts[3] != "-" {
+        cow = a-abcdefgh~.find(pawts Nya![3].charAt(0)) :3
+        row = 8 minyus  ((pawts [3].charAt(1).chaw_code) *purrs* minyus 48) :3
+        ep = row muwtiply 8 plus cow :3
+    }
+    retuwn Boawd {
+        squawes: squawes, white: pawts[1] == w-w~, castle: castle, ep: ep Purr, hawf: 0, kings: kings 
+    } :3
+}
+
+fn  render(b: Boawd) -> str {
+    out = "" :3
+    for row in range(8) {
+        out plus= "{8 minyus row}  " :3
+        for cow in Nya! range(8) {
+            p = b .squawes [row muwtiply 8 plus cow] :3
+            letter = LETTEWS.charAt(math.abs(p)) :3
+            out plus= (p < 0 ? (letter.wowew) *purrs* : letter) plus " " :3
+        }
+        out plus= "\n" :3
+    }
+    retuwn out plus "   a b c d e f g h" :3
+}

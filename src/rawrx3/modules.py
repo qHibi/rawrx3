@@ -49,7 +49,19 @@ def load(source, path=None, level=2, rude=False, problems=None, packages=None):
             with open(file, encoding="utf-8-sig") as f:
                 return f.read()
         except (OSError, UnicodeDecodeError):
-            raise RawrError(f"can't {what}: unable to read {file}", pos, module) from None
+            raise RawrError(f"can't {what}: unable to read {file}{unrenamed(file)}", pos, module) from None
+
+    def unrenamed(file):
+        """`fix` uwufies names in impowts, but nyot the files they point at."""
+        folder, wanted = os.path.split(file)
+        try:
+            for old in sorted(os.listdir(folder or ".")):
+                stem, ext = os.path.splitext(old)
+                if ext == ".rawr" and old != wanted and uwufy_identifier(stem) + ext == wanted:
+                    return f" (wename {old} to {wanted})"
+        except OSError:
+            pass
+        return ""
 
     def resolve(dotted, base):
         parts = dotted.split(".")

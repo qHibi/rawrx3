@@ -64,6 +64,21 @@ def test_bwainfwick(project, program):
     assert project("bwainfwick")(program) == "Hello World!\n"
 
 
+@pytest.mark.parametrize("depth, fen, leaves", [
+    ("4", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "197281"),
+    ("3", "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", "97862"),
+    ("4", "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", "43238"),
+    ("3", "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", "9467"),
+    ("3", "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", "62379"),
+])
+def test_chess_move_generation(project, depth, fen, leaves):
+    assert project("chess")("perft", depth, fen) == leaves + "\n"
+
+
+def test_chess_finds_the_mate(project):
+    assert "bestmove d1d8 scowe 99999" in project("chess")("seawch", "5", "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")
+
+
 def test_string_functions(run):
     source = """fwom n-nya.stwings~ impowt split, contains, twim, pawse_int, ends_with :3
 pwint(split(a-a,b~, ","), contains(a-abc~, b-b~), twim("  x  "), pawse_int("42"), ends_with(a-abc~, b-bc~)) :3"""

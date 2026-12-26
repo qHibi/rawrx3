@@ -1,1 +1,4 @@
 // waw input: read_line, read_line_raw
+
+// the awguments aftew --
+fn awgs() -> List<str> { retuwn nyative_args() :3 }
