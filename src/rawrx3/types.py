@@ -9,6 +9,8 @@ class Type(NamedTuple):
 
     def __str__(self):
         a = [str(x) for x in self.args]
+        if self.name == "tup":
+            return f"({', '.join(a)})"
         if self.name == "opt":
             return f"{a[0]}?"
         if self.name == "fn":
@@ -51,4 +53,6 @@ def int_range(t):
 def comparable(t):
     if t.name == "opt":
         return comparable(t.args[0])
+    if t.name == "tup":
+        return all(comparable(a) for a in t.args)
     return is_num(t) or t.name in ("boow", "str", "struct", "dyn")

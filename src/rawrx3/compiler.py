@@ -158,6 +158,7 @@ class Struct:
         self.methods = {}  # name -> (fn node, type env)
         self.traits = []
         self.sigs = {}     # name -> (cname, param types, return type)
+        self.variants = None  # enyums: vawiant name -> fiewd types
 
 
 class Ctx:
@@ -223,7 +224,8 @@ class Compiler:
         for name, impls in self.impls.items():
             if name not in self.structs:
                 err(f"no stwuct named '{name}'", impls[0])
-            decl, seen, implemented = self.structs[name], {f for f, _ in self.structs[name].fields}, set()
+            decl = self.structs[name]
+            seen, implemented = {f for f, _ in decl.fields} | {v for v, _ in decl.variants or []}, set()
             for impl in impls:
                 args = [a.name for a in impl.target.args]
                 if (len(args) != len(decl.tparams) or sorted(args) != sorted(impl.tparams)
@@ -268,6 +270,8 @@ class Compiler:
             return inner if inner.name == "opt" else Type("opt", (inner,))
         if name == "[]":
             return Type("arr", sub(), node.size)
+        if name == "()":
+            return Type("tup", sub())
         if name == "dyn":
             trait = canon(node, node.trait)
             if trait not in self.traits:
@@ -319,12 +323,18 @@ class Compiler:
             err("too many genewic instantiations (is a type recuwsing forevew?)", node)
         decl = self.structs[name]
         info = self.struct_insts[t] = Struct(t, self.fresh("S_" + name), decl)
+        if decl.variants is not None:
+            info.variants = {}
         env = dict(zip(decl.tparams, targs))
         env["Sewf"] = t
         for fname, ftype in decl.fields:
             if fname in info.fields:
                 err(f"fiewd '{fname}' is defined twice", decl)
             info.fields[fname] = self.resolve(ftype, env)
+        for vname, vtypes in decl.variants or []:
+            if vname in info.variants:
+                err(f"vawiant '{vname}' is defined twice", decl)
+            info.variants[vname] = [self.resolve(x, env) for x in vtypes]
         for impl in self.impls.get(name, []):
             ienv = {a.name: targ for a, targ in zip(impl.target.args, targs)}
             ienv["Sewf"] = t
@@ -348,6 +358,8 @@ class Compiler:
         if n in simple:
             return simple[n]
         a = [self.cpp(x) for x in t.args]
+        if n == "tup":
+            return f"std::tuple<{', '.join(a)}>"
         if n == "opt":
             return f"rawr::Opt<{a[0]}>"
         if n == "fn":
@@ -411,7 +423,7 @@ class Compiler:
             self.unify(tnode.args[0], t.args[0] if t.name == "opt" else t, env, tparams)
             return
         kind = {"List": "list", "[]": "arr", "HashMap": "map", "Result": "resuwt",
-                "Weak": "weak", "fn": "fn"}.get(name)
+                "Weak": "weak", "fn": "fn", "()": "tup"}.get(name)
         if t.name == kind or (t.name == "struct" and t.extra == canon(tnode, name)):
             for a, x in zip(tnode.args, t.args):
                 self.unify(a, x, env, tparams)
@@ -736,6 +748,10 @@ class Compiler:
                 wrong = Type("opt", (t.args[1],))
                 error = self.tmp(wrong, f"{v}.is_ok ? {self.cpp(wrong)}() : {self.cpp(wrong)}::some({v}.e)")
                 results = [(t.args[0], value), (wrong, error)]
+            elif t.name == "tup":
+                if len(t.args) != len(s.targets):
+                    err(f"{len(s.targets)} nyames but the tupwe howds {len(t.args)}", s)
+                results = [(a, self.tmp(a, f"std::get<{i}>({v})")) for i, a in enumerate(t.args)]
             else:
                 results = [(t, v)] * len(s.targets)
         else:
@@ -807,6 +823,8 @@ class Compiler:
         """An assignable field or element. Evaluates the container first. The
         element is looked up again when used, in case the container grew or shrank."""
         ot, ov = container or self.expr(node.value, None)
+        if ot.name == "tup":
+            err("a tupwe can't be changed, make a nyew one", node)
         if node.kind == "Field":
             if ot.name != "struct" or node.name not in self.struct_insts[ot].fields:
                 err(f"{ot} has no fiewd '{node.name}'", node)
@@ -960,7 +978,10 @@ class Compiler:
             if ct.name not in ("list", "arr", "map"):
                 err(f"can't itewate ovew {ct}", it)
             pairs = ct.name == "map" and loop is None and len(names) == 2
-            if loop != "enumewate" and not pairs:
+            tupled = loop is None and not pairs and len(names) > 1 and ct.args[0].name == "tup"
+            if tupled:
+                takes(len(ct.args[0].args), "each tupwe")
+            elif loop != "enumewate" and not pairs:
                 takes(1, "this loop")
             field = "keys" if ct.name == "map" else "items"
             k = self.fresh("k")
@@ -970,6 +991,9 @@ class Compiler:
                 bound = [bind(names[0], I32, f"rawr::cast<int32_t>({k})", True), bind(names[1], ct.args[0], item)]
             elif pairs:
                 bound = [bind(names[0], ct.args[0], item), bind(names[1], ct.args[1], f"{cv}->vals[{k}]")]
+            elif tupled:
+                bound = [bind(var, a, f"std::get<{i}>({item})")
+                         for i, (var, a) in enumerate(zip(names, ct.args[0].args))]
             else:
                 bound = [bind(names[0], ct.args[0], item)]
         self.ctx.loops += 1
@@ -984,57 +1008,178 @@ class Compiler:
             err("nothing to match on", s)
         done = self.fresh("done")
         self.emit(f"bool {done} = false;")
-        seen, wild = set(), False
-        for p, body in s.arms:
-            if wild:
+        rows = []  # what the awms without an `if` covew
+        for p, guard, body in s.arms:
+            if self.missing(rows, [t]) is None:
                 err("this case can never be reached", p)
-            bind, cond = [], "true"
-            if p.kind == "PWild":
-                wild = True
-            elif p.kind == "PNone":
-                if t.name != "opt":
-                    err(f"{t} is never NYone", p)
-                cond = f"!{v}.has"
-                seen.add("None")
-            elif p.kind == "PSome":
-                if t.name != "opt":
-                    err("'Some' only matches T?", p)
-                cond = f"{v}.has"
-                bind = [(p.bind, t.args[0], f"{v}.v", p)]
-                seen.add("Some")
-            elif p.kind in ("POk", "PErr"):
-                if t.name != "resuwt":
-                    err("'Ok' and 'Err' only match Result", p)
-                ok = p.kind == "POk"
-                cond = f"{v}.is_ok" if ok else f"!{v}.is_ok"
-                bind = [(p.bind, t.args[0 if ok else 1], f"{v}.{'v' if ok else 'e'}", p)]
-                seen.add(p.kind)
-            elif p.kind == "PType":
-                want = self.resolve(p.type, self.ctx.env)
-                cond, value = self.type_test(t, v, want, p)
-                bind = [(p.bind, want, value, p)]
-            else:
-                inner = t.args[0] if t.name == "opt" else t
-                if not (is_num(inner) or inner in (STW, BOOW)):
-                    err(f"can't match a literaw against {t}", p)
-                e = p.value
-                if e.kind == "Unary" and e.op == "minus":
-                    e = e.value
-                if e.kind not in ("Int", "Float", "Str", "Bool"):
-                    err("case pattewns must be literaws", p)
-                lit = self.value(p.value, inner)  # literals emit no statements
-                cond = f"({v}.has && {v}.v == {lit})" if t.name == "opt" else f"{v} == {lit}"
-                if p.value.kind == "Bool":
-                    seen.add(p.value.value)
+            binds = []
+            cond, shape = self.match_pattern(p, t, v, binds, top=True)
             self.emit(f"if (!{done} && {cond}) {{")
+            depth = len(self.ctx.scopes)
+            self.ctx.scopes.append({})
+            for name, bt, value, node in binds:
+                self.declare(name, bt, value, node, hoist=False)
+            if guard is None:
+                rows.append([shape])
+            else:
+                self.emit(f"if ({self.cond(guard)}) {{")
             self.emit(f"{done} = true;")
-            self.block(body, bind)
+            self.block(body)
+            if guard is not None:
+                self.emit("}")
+            del self.ctx.scopes[depth:]
             self.emit("}")
-        complete = wild or (t.name == "opt" and {"None", "Some"} <= seen) or (
-            t.name == "resuwt" and {"POk", "PErr"} <= seen) or (t == BOOW and {True, False} <= seen)
-        if not complete:
-            err("match does not covew evewy case, add 'case _ => ...'", s)
+        left = self.missing(rows, [t])
+        if left is not None:
+            example = "" if left[0] == "_" else f" (what about {left[0]}?)"
+            err(f"match does not covew evewy case{example}, add 'case _ => ...'", s)
         self.emit("}")
+
+    def match_pattern(self, p, t, v, binds, top=False):
+        """(C++ condition, shape). The shape is ("_",), ("c", tag, [shapes]),
+        ("or", [shapes]) or ("some",) fow a test that covews nyothing completely."""
+        if p.kind == "PWild":
+            return "true", ("_",)
+        if p.kind == "POr":
+            before = len(binds)
+            parts = [self.match_pattern(x, t, v, binds, top) for x in p.items]
+            if len(binds) != before:
+                err("alternatives with '|' can't nyame vawues, use _", p)
+            return "(" + " || ".join(c for c, _ in parts) + ")", ("or", [x for _, x in parts])
+        if p.kind == "PNone":
+            if t.name != "opt":
+                err(f"{t} is never NYone", p)
+            return f"(!{v}.has)", ("c", "NYone", [])
+        if p.kind == "PTuple":
+            if t.name != "tup" or len(t.args) != len(p.items):
+                err(f"this pattewn has {len(p.items)} items, {t} does nyot", p)
+            parts = [self.match_pattern(x, a, f"std::get<{i}>({v})", binds)
+                     for i, (x, a) in enumerate(zip(p.items, t.args))]
+            return "(" + " && ".join(c for c, _ in parts) + ")", ("c", "()", [x for _, x in parts])
+        if p.kind == "PType":
+            want = self.resolve(p.type, self.ctx.env)
+            if want == t:
+                binds.append((p.bind, t, v, p))
+                return "true", ("_",)
+            cond, value = self.type_test(t, v, want, p)
+            binds.append((p.bind, want, value, p))
+            return cond, ("some",)
+        if p.kind == "PCtor":
+            return self.match_name(p, t, v, binds, top)
+
+        # literaws and ranges also look inside a T?
+        if t.name == "opt":
+            cond, shape = self.match_pattern(p, t.args[0], f"{v}.v", binds)
+            return f"({v}.has && {cond})", ("c", "Some", [shape])
+        if not (is_num(t) or t in (STW, BOOW)):
+            err(f"can't match a literaw against {t}", p)
+
+        def literal(e):
+            inner = e.value if e.kind == "Unary" and e.op == "minus" else e
+            if inner.kind not in ("Int", "Float", "Str", "Bool"):
+                err("case pattewns must be literaws", p)
+            return self.value(e, t), (-inner.value if inner is not e else inner.value)
+
+        if p.kind == "PRange":
+            (low, a), (high, b) = literal(p.low), literal(p.high)
+            if t == BOOW or (t == STW and (len(a) != 1 or len(b) != 1)):
+                err("a range goes between two nyumbews ow two single chawacters", p)
+            if a > b:
+                err("this range is backwawds, so it matches nyothing", p)
+            single = f"rawr::len({v}) == 1 && " if t == STW else ""
+            return f"({single}{v} >= {low} && {v} <= {high})", ("some",)
+        code, value = literal(p.value)
+        shape = ("c", "Twue" if value else "Fawse", []) if t == BOOW else ("some",)
+        return f"({v} == {code})", shape
+
+    def match_name(self, p, t, v, binds, top):
+        """`name` or `name(...)`: a vawiant, Some/Ok/Err, or a new vawiable."""
+        qualifier, _, last = p.name.rpartition(".")
+        args = p.args
+
+        def inside(tag, types, values, test):
+            if args is None or len(args) != len(types):
+                err(f"'{tag}' howds {len(types)} vawue(s), write {tag}"
+                    + (f"({', '.join('_' * len(types))})" if types else ""), p)
+            parts = [self.match_pattern(x, a, value, binds) for x, a, value in zip(args, types, values)]
+            return "(" + " && ".join([test] + [c for c, _ in parts]) + ")", ("c", tag, [x for _, x in parts])
+
+        info = self.struct_insts[t] if t.name == "struct" else None
+        if info is not None and info.variants is not None and last in info.variants:
+            if qualifier and canon(p, qualifier) != t.extra:
+                err(f"'{p.name}' is nyot a vawiant of {t}", p)
+            tag = list(info.variants).index(last)
+            types = info.variants[last]
+            if not types and args is None:
+                return f"({v}->tag == {tag})", ("c", last, [])
+            return inside(last, types, [f"{v}->v{tag}_{i}" for i in range(len(types))], f"{v}->tag == {tag}")
+        if args is not None and p.name == "Some":
+            if t.name != "opt":
+                err("'Some' only matches T?", p)
+            return inside("Some", [t.args[0]], [f"{v}.v"], f"{v}.has")
+        if args is not None and p.name in ("Ok", "Err"):
+            if t.name != "resuwt":
+                err("'Ok' and 'Err' only match Result", p)
+            ok = p.name == "Ok"
+            return inside(p.name, [t.args[0 if ok else 1]], [f"{v}.{'v' if ok else 'e'}"],
+                          f"{v}.is_ok" if ok else f"!{v}.is_ok")
+        if args is None and not qualifier and not top:
+            binds.append((p.name, t, v, p))
+            return "true", ("_",)
+        if info is not None and info.variants is not None:
+            err(f"{t} has no vawiant '{last}' (it has {', '.join(info.variants)})", p)
+        err(f"'{p.name}' is nyot a pattewn fow {t}; to catch evewything wwite '_'", p)
+
+    def signature_of(self, t):
+        """Every shape a `t` can have, if there is a short list of them."""
+        if t == BOOW:
+            return [("Twue", []), ("Fawse", [])]
+        if t.name == "opt":
+            return [("NYone", []), ("Some", [t.args[0]])]
+        if t.name == "resuwt":
+            return [("Ok", [t.args[0]]), ("Err", [t.args[1]])]
+        if t.name == "tup":
+            return [("()", list(t.args))]
+        if t.name == "struct" and self.struct_insts[t].variants is not None:
+            return list(self.struct_insts[t].variants.items())
+        return None
+
+    def missing(self, rows, types):
+        """A vawue no row matches, written as patterns, ow None if all are covewed."""
+        if not types:
+            return None if rows else []
+        expanded, todo = [], list(rows)
+        while todo:
+            row = todo.pop()
+            if row[0][0] == "or":
+                todo += [[x] + row[1:] for x in row[0][1]]
+            else:
+                expanded.append(row)
+        first, rest = types[0], types[1:]
+        shapes = self.signature_of(first)
+        heads = {row[0][1] for row in expanded if row[0][0] == "c"}
+        if shapes and heads >= {tag for tag, _ in shapes}:
+            for tag, inner in shapes:
+                narrowed = [(row[0][2] if row[0][0] == "c" else [("_",)] * len(inner)) + row[1:]
+                            for row in expanded
+                            if row[0][0] == "_" or (row[0][0] == "c" and row[0][1] == tag)]
+                found = self.missing(narrowed, inner + rest)
+                if found is not None:
+                    return [self.written(tag, found[:len(inner)])] + found[len(inner):]
+            return None
+        found = self.missing([row[1:] for row in expanded if row[0][0] == "_"], rest)
+        if found is None:
+            return None
+        absent = [(tag, inner) for tag, inner in shapes or [] if tag not in heads]
+        if not heads or not absent:
+            return ["_"] + found
+        tag, inner = absent[0]
+        return [self.written(tag, ["_"] * len(inner))] + found
+
+    def written(self, tag, items):
+        if tag == "()":
+            return f"({', '.join(items)})"
+        return f"{tag}({', '.join(items)})" if items else tag
 
     def type_test(self, t, v, want, node):
         """Returns (condition, converted value) for `is` and `case x: T`."""
@@ -1056,7 +1201,7 @@ class Compiler:
                     return True
                 if s.kind == "If" and (any(breaks(b) for _, b in s.arms) or breaks(s.other or [])):
                     return True
-                if s.kind == "Match" and any(breaks(b) for _, b in s.arms):
+                if s.kind == "Match" and any(breaks(b) for *_, b in s.arms):
                     return True
             return False
 
@@ -1071,7 +1216,7 @@ class Compiler:
             if s.kind == "If" and s.other is not None and self.returns(s.other) \
                     and all(self.returns(b) for _, b in s.arms):
                 return True
-            if s.kind == "Match" and all(self.returns(b) for _, b in s.arms):
+            if s.kind == "Match" and all(self.returns(b) for *_, b in s.arms):
                 return True
             if s.kind == "While" and s.cond.kind == "Bool" and s.cond.value and not breaks(s.body):
                 return True
@@ -1183,7 +1328,7 @@ class Compiler:
         ctx = self.ctx = Ctx(outer.env, ret, scope)
         ctx.scopes = outer.scopes + [scope]
         ctx.boxed, ctx.writable = outer.boxed, set(outer.writable)
-        ctx.lines.append("rawr::Where keep;")
+        ctx.lines.append('rawr::Where keep("a closuwe");')
         ctx.lines += boxes
         for s in node.body:
             self.stmt(s)
@@ -1312,6 +1457,8 @@ class Compiler:
         if key not in self.structs:
             err(f"no stwuct named '{node.name}'", node)
         decl = self.structs[key]
+        if decl.variants is not None:
+            err(f"'{node.name}' is an enyum, pick a vawiant: {node.name}.{decl.variants[0][0]}", node)
         ftypes = dict(decl.fields)
         given = [f for f, _ in node.fields]
         if sorted(given) != sorted(ftypes):
@@ -1362,6 +1509,8 @@ class Compiler:
         if t.name != "struct":
             err(f"can't make a nyew {t}", node)
         info = self.struct_insts[t]
+        if info.variants is not None:
+            err(f"can't nyew an enyum, pick a vawiant", node)
         if node.args and len(node.args) != len(info.fields):
             err(f"nyew {t} takes nyo awguments, ow one per fiewd: {', '.join(info.fields)}", node)
         obj = self.tmp(t, f"{self.cpp(t)}(new {info.cname}())")
@@ -1419,8 +1568,61 @@ class Compiler:
         self.emit("}")
         return out_type, out
 
+    def enum_named(self, base):
+        """The key of the enyum that `base` names, or None."""
+        if base.kind != "Name" or self.exists(base.name, base):
+            return None
+        key = canon(base, base.name)
+        return key if key in self.structs and self.structs[key].variants is not None else None
+
+    def variant(self, key, name, args, node, expected):
+        """Shape.Ciwcle(2.0)"""
+        decl = self.structs[key]
+        wanted = dict(decl.variants)[name]
+        if len(args) != len(wanted):
+            err(f"'{name}' howds {len(wanted)} vawue(s), got {len(args)}", node)
+        want = expected
+        while want is not None and want.name in ("opt", "resuwt"):
+            want = want.args[0]
+        env = {}
+        if want is not None and want.name == "struct" and want.extra == key:
+            env = dict(zip(decl.tparams, want.args))
+        results = self.infer(list(zip(wanted, args)), env, decl.tparams)
+        missing = [p for p in decl.tparams if p not in env]
+        if missing:
+            err(f"can't infew type parametew '{missing[0]}', annotate the vawiable", node)
+        t = self.struct_type(key, tuple(env[p] for p in decl.tparams), node)
+        info = self.struct_insts[t]
+        tag = list(info.variants).index(name)
+        obj = self.tmp(t, f"{self.cpp(t)}(new {info.cname}())")
+        self.emit(f"{obj}->tag = {tag};")
+        for i, ((ft, fv), ftype, arg) in enumerate(zip(results, info.variants[name], args)):
+            self.emit(f"{obj}->v{tag}_{i} = {self.coerce(ft, fv, ftype, arg)};")
+        return t, obj
+
+    def e_TupleLit(self, node, expected):
+        want = expected
+        while want is not None and want.name == "opt":
+            want = want.args[0]
+        if want is not None and want.name == "tup" and len(want.args) == len(node.items):
+            t, values = want, [self.value(x, a) for x, a in zip(node.items, want.args)]
+        else:
+            pairs = [self.expr(x, None) for x in node.items]
+            if any(pt in (VOID, NULL) for pt, _ in pairs):
+                err("can't infew the type of this tupwe, annotate it", node)
+            t, values = Type("tup", tuple(pt for pt, _ in pairs)), [v for _, v in pairs]
+        return t, self.tmp(t, f"{self.cpp(t)}({', '.join(values)})")
+
     def e_Field(self, node, expected):
+        key = self.enum_named(node.value)
+        if key is not None and node.name in dict(self.structs[key].variants):
+            return self.variant(key, node.name, [], node, expected)
         t, v = self.expr(node.value, None)
+        if t.name == "tup":
+            if not (node.name.isdigit() and int(node.name) < len(t.args)):
+                err(f"{t} has items .0 to .{len(t.args) - 1}", node)
+            item = t.args[int(node.name)]
+            return item, self.tmp(item, f"std::get<{int(node.name)}>({v})")
         if t.name != "struct" or node.name not in self.struct_insts[t].fields:
             err(f"{t} has no fiewd '{node.name}'", node)
         ft = self.struct_insts[t].fields[node.name]
@@ -1709,6 +1911,11 @@ class Compiler:
 
     def method_call(self, node, func, args, expected):
         base, name = func.value, func.name
+        key = self.enum_named(base)
+        if key is not None and name in dict(self.structs[key].variants):
+            if node.purred or not args:
+                err(f"'{name}' howds nyothing, write {base.name}.{name}", node)
+            return self.variant(key, name, args, node, expected)
         if base.kind == "Name" and base.name in ("str", "chawacter", "List", "HashMap") \
                 and not self.exists(base.name, base):
             return self.as_method(node, func, args, expected, base.name)
@@ -1858,7 +2065,9 @@ class Compiler:
         self.ctx.boxed = boxed
         decls = [self.parameter(p, t, scope, boxes, boxed) for p, t in zip(fn.params, params)]
         if not fn.mod.trusted:
-            self.ctx.lines.append("rawr::Where keep;")
+            owner = env.get("Sewf")
+            called = f"{owner.extra}.{fn.name}" if owner is not None else fn.name
+            self.ctx.lines.append(f"rawr::Where keep({cliteral(called)});")
         self.ctx.lines += boxes
         for s in fn.body:
             self.stmt(s)
@@ -1941,12 +2150,32 @@ class Compiler:
             bases = ", ".join(["virtual rawr::Obj"] + [f"I_{mangle(t)}" for t in s.traits])
             out.append(f"struct {s.cname} : {bases} {{")
             out += [f"{self.cpp(t)} m_{f}{{}};" for f, t in s.fields.items()]
+            if s.variants is not None:
+                out.append("int tag = 0;")
+                out += [f"{self.cpp(t)} v{tag}_{i}{{}};"
+                        for tag, types in enumerate(s.variants.values()) for i, t in enumerate(types)]
+                out.append("bool same(const rawr::Obj& other) const override;")
             out.append(f"{s.cname}();\n~{s.cname}() override;")
             out.append(f"std::string show() const{' override' if s.traits else ''};")
             defs.append(f"{s.cname}::{s.cname}() = default;\n{s.cname}::~{s.cname}() = default;")
             parts = [f'"{", " if i else ""}{f}: " + rawr::str(m_{f})' for i, f in enumerate(s.fields)]
             body = " + ".join([f'std::string("{s.decl.name} {{ ")'] + parts + ['" }"'])
-            defs.append(f"std::string {s.cname}::show() const {{ return {body}; }}")
+            if s.variants is not None:
+                shown, equal = [], []
+                for tag, (vname, types) in enumerate(s.variants.items()):
+                    items = ' + ", " + '.join(f"rawr::str(v{tag}_{i})" for i in range(len(types)))
+                    text = f'std::string("{vname}(") + {items} + ")"' if types else f'std::string("{vname}")'
+                    shown.append(f"case {tag}: return {text};")
+                    tests = [f"v{tag}_{i} == o->v{tag}_{i}" if comparable(t) or t.name in ("list", "arr", "map")
+                             else "false" for i, t in enumerate(types)]
+                    equal.append(f"case {tag}: return {' && '.join(tests) or 'true'};")
+                defs.append(f"std::string {s.cname}::show() const {{ switch (tag) {{ {' '.join(shown)} }} return \"\"; }}")
+                defs.append(f"bool {s.cname}::same(const rawr::Obj& other) const {{\n"
+                            f"const auto* o = dynamic_cast<const {s.cname}*>(&other);\n"
+                            f"if (!o || o->tag != tag) return false;\n"
+                            f"switch (tag) {{ {' '.join(equal)} }} return false; }}")
+            else:
+                defs.append(f"std::string {s.cname}::show() const {{ return {body}; }}")
             for trait in s.traits:
                 for m, (params, ret) in self.trait_sig(trait).items():
                     target = s.sigs[m][0]

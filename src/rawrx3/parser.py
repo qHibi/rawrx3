@@ -200,9 +200,12 @@ class Parser:
     # ---- types
     def type_(self):
         pos = self.tok.pos
-        if self.eat("("):  # grouping, as in (fn() -> i32)?
+        if self.eat("("):  # a tupwe (A, B), or grouping as in (fn() -> i32)?
             node = self.type_()
-            self.expect(")")
+            if self.eat(","):
+                node = Node("Type", pos, name="()", args=[node] + self.comma_list(")", self.type_))
+            else:
+                self.expect(")")
             while self.eat("?"):
                 node = Node("Type", pos, name="?", args=[node])
             return node
@@ -264,12 +267,14 @@ class Parser:
         return items
 
     def item(self):
-        if self.is_("pwease") and self.toks[self.i + 1].value in ("fn", "stwuct", "dyn", "impl"):
+        if self.is_("pwease") and self.toks[self.i + 1].value in ("fn", "stwuct", "enyum", "dyn", "impl"):
             self.next()
         if self.is_("fn") and self.toks[self.i + 1].value != "(":
             item = self.function()
         elif self.is_("stwuct"):
             item = self.struct()
+        elif self.is_("enyum"):
+            item = self.enum()
         elif self.is_("dyn") and [t.value for t in self.toks[self.i + 2:self.i + 3]] == ["{"]:
             item = self.trait()
         elif self.is_("impl"):
@@ -315,7 +320,21 @@ class Parser:
             fields.append((fname, self.type_()))
             if not (self.eat(",") or self.eat(":3")) and not self.is_("}"):
                 self.fail("expected ',' or ':3' between fiewds")
-        return Node("Struct", pos, name=name, tparams=tparams, fields=fields)
+        return Node("Struct", pos, name=name, tparams=tparams, fields=fields, variants=None)
+
+    def enum(self):
+        """enyum Shape { Dot, Ciwcle(f64), Box(f64, f64) }"""
+        pos = self.expect("enyum").pos
+        name = self.name()
+        tparams = self.type_params()
+        self.expect("{")
+
+        def variant():
+            vname = self.name()
+            return vname, self.comma_list(")", self.type_) if self.eat("(") else []
+
+        variants = self.comma_list("}", variant)
+        return Node("Struct", pos, name=name, tparams=tparams, fields=[], variants=variants)
 
     def trait(self):
         pos = self.expect("dyn").pos
@@ -374,7 +393,7 @@ class Parser:
         self.eat("pwease")
         t = self.tok
         pos = t.pos
-        if t.kind == "kw" and (t.value in ("stwuct", "impl", "impowt", "fwom") or (
+        if t.kind == "kw" and (t.value in ("stwuct", "enyum", "impl", "impowt", "fwom") or (
                 t.value == "fn" and self.toks[self.i + 1].value != "(")):
             self.fail(f"'{t.value}' is only awwowed at the top level")
         if self.is_("{"):
@@ -499,13 +518,14 @@ class Parser:
         while not self.eat("}"):
             self.eat("case")  # optional
             pattern = self.pattern()
+            guard = self.expr() if self.eat("if") else None
             self.expect("=>")
             if self.is_("{"):
                 body = self.block()
                 _ = self.eat(",") or self.eat(":3")
             else:
                 body = [self.arm()]
-            arms.append((pattern, body))
+            arms.append((pattern, guard, body))
         return Node("Match", pos, subject=subject, arms=arms)
 
     def arm(self):
@@ -522,21 +542,38 @@ class Parser:
         return node
 
     def pattern(self):
+        """One pattern, or several: a | b"""
+        pos = self.tok.pos
+        first = self.one_pattern()
+        if not self.is_("|"):
+            return first
+        alternatives = [first]
+        while self.eat("|"):
+            alternatives.append(self.one_pattern())
+        return Node("POr", pos, items=alternatives)
+
+    def one_pattern(self):
         pos = self.tok.pos
         if self.eat("NYone"):
             return Node("PNone", pos)
+        if self.eat("("):
+            items = self.comma_list(")", self.pattern)
+            return items[0] if len(items) == 1 else Node("PTuple", pos, items=items)
         if self.tok.kind == "ident":
             name = self.name()
             if name == "_":
                 return Node("PWild", pos)
-            if name in ("Some", "Ok", "Err"):
-                self.expect("(")
-                bind = self.name()
-                self.expect(")")
-                return Node("P" + name, pos, bind=bind)
-            self.expect(":")  # `case x: i32` for Any
-            return Node("PType", pos, bind=name, type=self.type_())
-        return Node("PLit", pos, value=self.unary())
+            while self.eat("."):
+                name += "." + self.name()
+            if self.eat("("):
+                return Node("PCtor", pos, name=name, args=self.comma_list(")", self.pattern))
+            if "." not in name and self.eat(":"):  # `x: i32` for Any
+                return Node("PType", pos, bind=name, type=self.type_())
+            return Node("PCtor", pos, name=name, args=None)
+        value = self.unary()
+        if self.eat(".."):
+            return Node("PRange", pos, low=value, high=self.unary())
+        return Node("PLit", pos, value=value)
 
     # ---- expressions
     def expr(self, level=None):
@@ -618,7 +655,9 @@ class Parser:
                 self.no_struct = old
                 self.expect("]")
             elif self.eat("."):
-                node = Node("Field", pos, value=node, name=self.name())
+                # t.0 is the first item of a tupwe
+                name = str(self.next().value) if self.tok.kind == "int" else self.name()
+                node = Node("Field", pos, value=node, name=name)
             elif self.is_("?") and not self.chooses():
                 self.next()
                 node = Node("Try", pos, value=node)
@@ -707,6 +746,10 @@ class Parser:
         if self.eat("("):
             old, self.no_struct = self.no_struct, False
             node = self.expr()
+            if self.eat(","):
+                items = [node] + self.comma_list(")", self.expr)
+                self.no_struct = old
+                return Node("TupleLit", pos, items=items)
             self.no_struct = old
             self.expect(")")
             node.grouped = True

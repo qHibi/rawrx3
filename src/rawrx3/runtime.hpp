@@ -12,6 +12,7 @@
 #include <functional>
 #include <iostream>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
@@ -53,9 +54,14 @@ inline bool colors(int fd) {
 }
 // the rawrx3 line that is running, for panics
 inline const char*& here() { static const char* at = ""; return at; }
-struct Where {  // gives the line back to the caller when a function returns
-    const char* at = here();
-    ~Where() { here() = at; }
+struct Where;
+inline Where*& innermost() { static Where* w = nullptr; return w; }
+struct Where {  // one running function; gives the line back to the caller at the end
+    const char* at = here();  // the line that called it
+    const char* name;
+    Where* up = innermost();
+    explicit Where(const char* n) : name(n) { innermost() = this; }
+    ~Where() { here() = at; innermost() = up; }
 };
 
 [[noreturn]] inline void panic(const std::string& msg) {
@@ -64,6 +70,14 @@ struct Where {  // gives the line back to the caller when a function returns
     const std::string at = *here() ? std::string(" at ") + here() : "";
     std::fprintf(stderr, "%spanic >w<%s : %s%s\n", on ? "\033[1;91m" : "", at.c_str(), msg.c_str(),
                  on ? "\033[0m" : "");
+    int shown = 0, more = 0;  // how we got here, newest first
+    for (const Where* w = innermost(); w; w = w->up) {
+        if (shown == 12) { ++more; continue; }
+        ++shown;
+        std::fprintf(stderr, "%s  in %s%s%s%s\n", on ? "\033[2;35m" : "", w->name, *w->at ? ", called fwom " : "",
+                     w->at, on ? "\033[0m" : "");
+    }
+    if (more) std::fprintf(stderr, "  ...and %d mowe\n", more);
     std::exit(101);
 }
 
@@ -84,6 +98,7 @@ struct Obj {
     static long long& live() { static long long n = 0; return n; }
     Obj() { ++live(); }
     Obj(const Obj&) = delete;
+    virtual bool same(const Obj&) const { return false; }  // enyums compare by vawue
     virtual ~Obj() { --live(); if (ctl) { ctl->alive = false; WeakCtl::release(ctl); } }
 };
 
@@ -97,7 +112,9 @@ struct Rc {
     Rc& operator=(Rc o) noexcept { std::swap(p, o.p); return *this; }
     ~Rc() { if (p && --static_cast<Obj*>(p)->rc == 0) delete static_cast<Obj*>(p); }
     T* operator->() const { if (!p) panic("used befowe initiawized"); return p; }
-    bool operator==(const Rc& o) const { return p == o.p; }
+    bool operator==(const Rc& o) const {
+        return p == o.p || (p && o.p && static_cast<const Obj*>(p)->same(*static_cast<const Obj*>(o.p)));
+    }
 private:
     void inc() { if (p) ++static_cast<Obj*>(p)->rc; }
 };
@@ -200,6 +217,7 @@ struct Unit {};
 inline int& show_depth() { static int d = 0; return d; }
 
 inline std::string str(const std::string& s) { return s; }
+template <class... T> std::string str(const std::tuple<T...>& t);
 inline std::string str(bool b) { return b ? "Twue" : "Fawse"; }
 inline std::string str(float f) { char b[64]; std::snprintf(b, sizeof b, "%g", double(f)); return b; }
 inline std::string str(double f) { char b[64]; std::snprintf(b, sizeof b, "%.15g", f); return b; }
@@ -228,6 +246,12 @@ template <class T> std::string str(const Rc<T>& r) {
 template <class T> std::string str(const Opt<T>& o) { return o.has ? "Some(" + str(o.v) + ")" : "NYone"; }
 template <class T, class E> std::string str(const Res<T, E>& r) {
     return r.is_ok ? "Ok(" + str(r.v) + ")" : "Err(" + str(r.e) + ")";
+}
+
+template <class... T> std::string str(const std::tuple<T...>& t) {
+    std::string out;
+    std::apply([&](const auto&... item) { ((out += (out.empty() ? "" : ", ") + str(item)), ...); }, t);
+    return "(" + out + ")";
 }
 
 // ---------------------------------------------------------------- strings

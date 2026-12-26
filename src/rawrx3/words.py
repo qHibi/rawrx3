@@ -5,7 +5,7 @@ KEYWORDS = {
     # uwufied Python keywords, plus fn / stwuct / dyn / impl
     "Fawse", "Twue", "NYone", "and", "as", "assewt", "bweak", "case", "continyue",
     "ewif", "ewse", "for", "fn", "globaw", "if", "in", "is", "match", "nyot",
-    "or", "pass", "retuwn", "whiwe", "stwuct", "dyn", "impl", "impowt", "fwom",
+    "or", "pass", "retuwn", "whiwe", "stwuct", "enyum", "dyn", "impl", "impowt", "fwom",
     # word operators
     "plus", "minyus", "muwtiply", "divide", "moduwo",
     "pwease", "pwivate",

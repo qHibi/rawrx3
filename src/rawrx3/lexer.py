@@ -27,7 +27,7 @@ ESCAPES = {"'": "'", "~": "~", "{": "{", "}": "}", "n": "\n", "t": "\t", "r": "\
 # what the plain spellings mean once you told the compiler to fuck off
 PLAIN = {p: uwufy_identifier(p) for p in (
     "False True None assert break continue for global not return while struct import from "
-    "minus multiply modulo print include private please".split())}
+    "minus multiply modulo print include private please enum".split())}
 PLAIN["print"] = "pwint"
 
 
@@ -49,7 +49,7 @@ TOKEN_RE = re.compile(r"""
   | (?P<sound>""" + SOUND_PATTERN + r""")
   | (?P<ident>(?:(?i:(?P<stutter>[a-z])-(?=(?P=stutter))))?[^\W\d]\w*)
   | (?P<end>:3(?!\d))
-  | (?P<op>->|=>|\+\+|--|\?\?|==|!=|<=|>=|[{}()\[\],.:;<>=?~])
+  | (?P<op>->|=>|\+\+|--|\.\.|\||\?\?|==|!=|<=|>=|[{}()\[\],.:;<>=?~])
 """, re.VERBOSE)
 
 

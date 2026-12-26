@@ -25,7 +25,7 @@ def std_exports():
     found = {name: module for module, names in NATIVES.items() for name in names}
     for file in sorted(os.listdir(STD)):
         with open(os.path.join(STD, file), encoding="utf-8") as f:
-            for name in re.findall(r"^(?:fn |stwuct )?(?!pwivate)([A-Za-z_]\w*)(?=[(<: ])", f.read(), re.M):
+            for name in re.findall(r"^(?:fn |stwuct |enyum )?(?!pwivate)([A-Za-z_]\w*)(?=[(<: ])", f.read(), re.M):
                 found.setdefault(name, "nya." + file.removesuffix(".rawr"))
     return found
 

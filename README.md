@@ -393,6 +393,24 @@ a particle simulation and a small text adventure. Each runs with
 - `str.repwace(text, a, b)` is the same as `text.repwace(a, b)`, and `Stwuct.method(obj)` the same as calling it on `obj`.
 - `nya.itewators` also has `map`, `fiwtew` and `enumewate`; `nya.cowwections` has `Stack` and `Queue`.
 
+## Tupwes, enyums and patterns
+
+```
+enyum Shape { Dot, Ciwcle(f64), Box(int, int) }
+
+match s {
+    Dot => pwint(d-dot~),
+    Box(w, h) if w == h => pwint("squawe {w}"),
+    Box(_, _) | Ciwcle(_) => pwint(o-othew~),
+}
+a, b = (1, a-a~) :3        // tupwes: (int, str), read with t.0 and t.1
+```
+
+- Patterns: names, `_`, literals, ranges (`1..9`, `a-a~..z-z~`), `a | b`, tuples, `Some/Ok/Err`, enyum vawiants, all nested, plus `if` guards.
+- A `match` has to cover every case, and tells you one you missed.
+- Enyums can be generic, recursive, have `impl` methods and compare by value.
+- A panic prints which functions were running and where each was called from.
+
 ## cuddle, the project manager
 
 ```
