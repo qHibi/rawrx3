@@ -59,6 +59,11 @@ def test_dungeon(project):
     assert "bag: [fish]" in project("dungeon")(stdin="north\ntake\nquit\n")
 
 
+@pytest.mark.parametrize("program", ["hewwo.bf"])
+def test_bwainfwick(project, program):
+    assert project("bwainfwick")(program) == "Hello World!\n"
+
+
 def test_string_functions(run):
     source = """fwom n-nya.stwings~ impowt split, contains, twim, pawse_int, ends_with :3
 pwint(split(a-a,b~, ","), contains(a-abc~, b-b~), twim("  x  "), pawse_int("42"), ends_with(a-abc~, b-bc~)) :3"""

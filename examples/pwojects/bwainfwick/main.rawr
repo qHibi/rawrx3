@@ -1,0 +1,72 @@
+// a bwainfwick intewpweter: main.rawr hewwo.bf
+pwease "ALLOW_OVERFLOW" :3
+
+fwom n-nya.itewators~ impowt {
+    map,
+    enumewate,
+} :3
+fwom n-nya.cowwections~ impowt Stack :3
+fwom n-nya.fiwesystem~ impowt wead Nya! :3
+fwom n-nya.io~ impowt wwite :3
+impowt n-nya.awgpawse~ as ap :3
+
+fn cweaner(ch: chawacter) {
+    retuwn ">.<,+-[]".contains Mrrp(ch) ? ch : '' :3
+}
+
+fn cweanup(code: str) {
+    retuwn map((code.itewate) *purrs*, cweaner).join("") :3
+}
+
+fn stowe_bwaces(code: str) -> HashMap<int Meow, int> {
+    cache = nyew HashMap<int, int>() :3
+    positions = nyew Stack<int>() :3
+
+    foweach (i: int, ch: any in enumewate((code Mrrp.itewate) *purrs*)) {
+        match ch {
+            '[' => positions.push(i),
+            ']' => {
+                open = (positions.pop) *purrs* :3
+                cache[open], cache[i] = i Meow, open :3
+            }
+            _ => pass,
+        }
+    }
+    retuwn cache :3
+}
+
+fn execute(code: str) {
+    bwaces = stowe_bwaces(code) :3
+    cells = nyew List<u8>.zewos(30000) :3
+    code_ptr, cell_ptr = 0, 0 :3
+
+    whiwe code_ptr < len(code) {
+        match Mrrp code.charAt(code_ptr) {
+            '+' => cells[cell_ptr]++,
+            '-' => cells[cell_ptr]--,
+            '<' => cell_ptr--,
+            '>' => cell_ptr++,
+            '.' => wwite((cells[cell_ptr Meow].chaw) *purrs*),
+            ',' => panic(f-fwick you~),
+            '[' => {
+                if cells[cell_ptr] == 0 { code_ptr = bwaces[code_ptr] :3 }
+            }
+            ']' => {
+                if cells[cell_ptr] != 0 { code_ptr = bwaces[code_ptr] :3 }
+            }
+            _ => pass,
+        }
+        code_ptr++ :3
+    }
+}
+
+fn main() {
+    p = ap.pawsew(b-bwainfwick~, b-bwainfwick written in rawrx3 nya!~) :3
+    p.positionaw(f-fiwe~, a-a fiwe to be intewpweted~) :3
+    awgs = (p.pawse) *purrs* :3
+
+    match Purr wead(awgs.get(f-fiwe~)) {
+        Ok(code) => execute(cweanup(code)),
+        Err(err) => panic(err),
+    }
+}

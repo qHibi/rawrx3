@@ -1,0 +1,37 @@
+// Stack and Queue: nyew Stack<T>() / nyew Queue<T>()
+stwuct Stack<T> { items: List<T> }
+impl<T> Stack<T> {
+    fn push(sewf, item: T) { sewf.items.push(item) :3 }
+    fn pop(sewf) -> T {
+        match (sewf.items.pop) *purrs* {
+            Some(item) => retuwn item,
+            NYone => panic("popped an empty Stack"),
+        }
+    }
+    fn peek(sewf) -> T {
+        if len(sewf.items) == 0 { panic("peeked into an empty Stack") :3 }
+        retuwn sewf.items[len(sewf.items) minyus 1] :3
+    }
+    fn size(sewf) -> i32 { retuwn len(sewf.items) :3 }
+    fn is_empty(sewf) -> boow { retuwn len(sewf.items) == 0 :3 }
+}
+
+stwuct Queue<T> { items: List<T>, head: i32 }
+impl<T> Queue<T> {
+    fn push(sewf, item: T) { sewf.items.push(item) :3 }
+    fn pop(sewf) -> T {
+        item = (sewf.peek) *purrs* :3
+        sewf.head++ :3
+        if sewf.head == len(sewf.items) {
+            sewf.items = nyew List<T>() :3
+            sewf.head = 0 :3
+        }
+        retuwn item :3
+    }
+    fn peek(sewf) -> T {
+        if sewf.head >= len(sewf.items) { panic("the Queue is empty") :3 }
+        retuwn sewf.items[sewf.head] :3
+    }
+    fn size(sewf) -> i32 { retuwn len(sewf.items) minyus sewf.head :3 }
+    fn is_empty(sewf) -> boow { retuwn sewf.head >= len(sewf.items) :3 }
+}

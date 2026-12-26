@@ -164,6 +164,21 @@ template <class T> void check_div(T a, T b) {
 template <class T> T div(T a, T b) { check_div(a, b); return static_cast<T>(a / b); }
 template <class T> T mod(T a, T b) { check_div(a, b); return static_cast<T>(a % b); }
 
+// pwease "ALLOW_OVERFLOW": the same, but numbers wrap around
+template <class T> T wrap_add(T a, T b) { T r; (void)__builtin_add_overflow(a, b, &r); return r; }
+template <class T> T wrap_sub(T a, T b) { T r; (void)__builtin_sub_overflow(a, b, &r); return r; }
+template <class T> T wrap_mul(T a, T b) { T r; (void)__builtin_mul_overflow(a, b, &r); return r; }
+template <class T> T wrap_div(T a, T b) {
+    if (b == T(0)) panic("divided by zewo");
+    if constexpr (T(-1) < T(0)) { if (b == T(-1)) return wrap_sub(T(0), a); }
+    return static_cast<T>(a / b);
+}
+template <class T> T wrap_mod(T a, T b) {
+    if (b == T(0)) panic("divided by zewo");
+    if constexpr (T(-1) < T(0)) { if (b == T(-1)) return T(0); }
+    return static_cast<T>(a % b);
+}
+
 template <class D, class S> D cast(S s) {
     if constexpr (std::is_floating_point_v<D>) {
         return static_cast<D>(s);
@@ -604,6 +619,67 @@ inline Opt<double> parse_float(const std::string& s) {
     char* end = nullptr;
     const double v = std::strtod(s.c_str(), &end);
     return end != s.c_str() + s.size() ? Opt<double>() : Opt<double>::some(v);
+}
+inline int32_t count(const std::string& s, const std::string& part) {
+    int32_t n = 0;
+    if (part.empty()) return 0;
+    for (std::size_t at = 0; (at = s.find(part, at)) != std::string::npos; at += part.size()) ++n;
+    return n;
+}
+inline std::string replace(const std::string& s, const std::string& from, const std::string& to) {
+    if (from.empty()) return s;
+    std::string out;
+    std::size_t done = 0;
+    for (std::size_t at; (at = s.find(from, done)) != std::string::npos; done = at + from.size()) {
+        out.append(s, done, at - done);
+        out += to;
+    }
+    return out + s.substr(done);
+}
+inline bool ends_with(const std::string& s, const std::string& end) {
+    return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;
+}
+inline std::string trim(const std::string& s) {
+    const std::size_t a = s.find_first_not_of(" \t\r\n");
+    return a == std::string::npos ? "" : s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
+}
+inline std::string upper(std::string s) { for (char& c : s) if (c >= 'a' && c <= 'z') c = char(c - 32); return s; }
+inline std::string lower(std::string s) { for (char& c : s) if (c >= 'A' && c <= 'Z') c = char(c + 32); return s; }
+inline std::string join(const std::vector<std::string>& parts, const std::string& sep) {
+    std::string out;
+    for (std::size_t i = 0; i < parts.size(); ++i) { if (i) out += sep; out += parts[i]; }
+    return out;
+}
+inline std::string chaw_at(const std::string& s, long long index) {  // one UTF-8 character
+    long long n = -1;
+    std::size_t i = 0;
+    for (; i < s.size(); ++i)
+        if (((static_cast<unsigned char>(s[i]) & 0xC0) != 0x80 || i == 0) && ++n == index) break;
+    if (index < 0 || i >= s.size())
+        panic("index " + str(index) + " is out of bounds (len " + str(len(s)) + ")");
+    std::size_t end = i + 1;
+    while (end < s.size() && (static_cast<unsigned char>(s[end]) & 0xC0) == 0x80) ++end;
+    return s.substr(i, end - i);
+}
+inline int32_t chaw_code(const std::string& s) {
+    if (s.empty()) panic("an empty stwing has nyo chawacter code");
+    const unsigned char first = static_cast<unsigned char>(s[0]);
+    const int extra = first >= 0xF0 ? 3 : first >= 0xE0 ? 2 : first >= 0xC0 ? 1 : 0;
+    int32_t code = extra ? first & (0x3F >> extra) : first;
+    for (int i = 1; i <= extra && i < static_cast<int>(s.size()); ++i)
+        code = (code << 6) | (static_cast<unsigned char>(s[i]) & 0x3F);
+    return code;
+}
+inline std::string chaw(long long code) {  // the chawacter with this Unicode numbew
+    if (code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF))
+        panic(str(code) + " is nyot a chawacter code");
+    std::string out;
+    auto add = [&](long long byte) { out += static_cast<char>(byte); };
+    if (code < 0x80) add(code);
+    else if (code < 0x800) { add(0xC0 | (code >> 6)); add(0x80 | (code & 0x3F)); }
+    else if (code < 0x10000) { add(0xE0 | (code >> 12)); add(0x80 | ((code >> 6) & 0x3F)); add(0x80 | (code & 0x3F)); }
+    else { add(0xF0 | (code >> 18)); add(0x80 | ((code >> 12) & 0x3F)); add(0x80 | ((code >> 6) & 0x3F)); add(0x80 | (code & 0x3F)); }
+    return out;
 }
 }  // namespace ny
 

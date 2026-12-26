@@ -11,6 +11,7 @@ class Module:
         self.rude, self.trusted = rude, trusted
         self.problems = [] if problems is None else problems
         self.private, self.natives = set(), {}
+        self.overflow = False  # pwease "ALLOW_OVERFLOW"
         self.includes = []    # [(path, pos)]
         self.cpp_includes = []
         self.impolite = []    # positions where a pwease is missing
@@ -114,7 +115,9 @@ class Parser:
         if after[0].kind == "str":
             self.next()
             word = self.next().value
-            if word != "FUCK OFF":
+            if word == "ALLOW_OVERFLOW":
+                self.module.overflow = True
+            elif word != "FUCK OFF":
                 self.report(f"unknown diwective '{word}'", pos)
         elif after[0].value in ("incwude", "include") and after[1].kind == "str":
             self.next()
@@ -140,9 +143,12 @@ class Parser:
                     self.aliases.add(alias)
             if word == "fwom":
                 self.expect("impowt")
-                names = [self.imported()]
-                while self.eat(","):
-                    names.append(self.imported())
+                if self.eat("{"):  # impowt { a, b, } over as many lines as you like
+                    names = self.comma_list("}", self.imported)
+                else:
+                    names = [self.imported()]
+                    while self.eat(","):
+                        names.append(self.imported())
                 if alias in self.aliases:
                     self.module.requests.append((path, alias, None, pos))
             else:
@@ -381,10 +387,8 @@ class Parser:
             node = Node("If", pos, arms=arms, other=other)
         elif self.eat("whiwe"):
             node = Node("While", pos, cond=self.header(), body=self.block())
-        elif self.eat("for"):
-            var = self.name()
-            self.expect("in")
-            node = Node("For", pos, var=var, iter=self.header(), body=self.block())
+        elif self.eat("for") or self.foweach():
+            node = self.loop(pos)
         elif self.eat("match"):
             node = self.match(pos)
         else:
@@ -393,6 +397,58 @@ class Parser:
             return node
         self.eat(":3")  # optional after a block
         return node
+
+    def foweach(self):
+        """`foweach` stays a normal name unless it is followed like a loop."""
+        if not (self.tok.kind == "ident" and self.tok.value == "foweach"):
+            return False
+        i = self.i + 1
+        if self.toks[i].value == "(":
+            i += 1
+        if self.toks[i].kind != "ident" or self.toks[i + 1].value not in (":", ",", "in"):
+            return False
+        self.next()
+        return True
+
+    def loop(self, pos):
+        """for x in y { } / foweach (i: T, x: U in enumewate(y)) { }"""
+        grouped = bool(self.eat("("))
+
+        def variable():
+            vpos = self.tok.pos
+            name = self.name()
+            return Node("Var", vpos, name=name, type=self.type_() if self.eat(":") else None)
+
+        names = [variable()]
+        while self.eat(","):
+            names.append(variable())
+        self.expect("in")
+        if grouped:
+            items = self.expr()
+            self.expect(")")
+        else:
+            items = self.header()
+        return Node("For", pos, vars=names, iter=items, body=self.block())
+
+    def lists_targets(self):
+        """Is this the `,` of `a, b = ...`?"""
+        depth = 0
+        for token in self.toks[self.i:]:
+            value = token.value if token.kind in ("op", "end") else None
+            if value in ("(", "["):
+                depth += 1
+            elif value in (")", "]"):
+                depth -= 1
+            elif token.kind == "eof" or value in ("{", "}", "=>", ":3"):
+                return False
+            elif value == "=" and not depth:
+                return True
+        return False
+
+    def assignable(self, expr):
+        if expr.kind not in ("Name", "Field", "Index"):
+            raise RawrError("you can't assign to that", expr.pos)
+        return expr
 
     def simple(self):
         pos = self.tok.pos
@@ -417,13 +473,23 @@ class Parser:
             self.expect("=")
             return Node("Declare", pos, name=name, type=type_, value=self.expr())
         expr = self.expr()
+        if self.is_("++") or self.is_("--"):
+            op = "plus" if self.next().value == "++" else "minyus"
+            return Node("Assign", pos, target=self.assignable(expr), value=Node("Int", pos, value=1), op=op)
+        if self.is_(",") and self.lists_targets():
+            targets = [self.assignable(expr)]
+            while self.eat(","):
+                targets.append(self.assignable(self.expr()))
+            self.expect("=")
+            values = [self.expr()]
+            while self.eat(","):
+                values.append(self.expr())
+            return Node("Multi", pos, targets=targets, values=values)
         op = None
         if self.tok.value in COMPOUND and self.toks[self.i + 1].value == "=":
             op = self.next().value
         if self.eat("="):
-            if expr.kind not in ("Name", "Field", "Index"):
-                raise RawrError("you can't assign to that", expr.pos)
-            return Node("Assign", pos, target=expr, value=self.expr(), op=op)
+            return Node("Assign", pos, target=self.assignable(expr), value=self.expr(), op=op)
         return Node("ExprStmt", pos, expr=expr)
 
     def match(self, pos):
@@ -431,13 +497,29 @@ class Parser:
         self.expect("{")
         arms = []
         while not self.eat("}"):
-            self.expect("case")
+            self.eat("case")  # optional
             pattern = self.pattern()
             self.expect("=>")
-            body = self.block() if self.is_("{") else [self.statement()]
-            self.eat(":3")
+            if self.is_("{"):
+                body = self.block()
+                _ = self.eat(",") or self.eat(":3")
+            else:
+                body = [self.arm()]
             arms.append((pattern, body))
         return Node("Match", pos, subject=subject, arms=arms)
+
+    def arm(self):
+        """`pattern => statement,`"""
+        self.eat("pwease")
+        if any(self.is_(w) for w in ("if", "whiwe", "for", "match")) or (
+                self.is_("foweach") and self.toks[self.i + 1].value != ")"):
+            node = self.statement()
+            self.eat(",")
+            return node
+        node = self.simple()
+        if not (self.eat(",") or self.eat(":3") or self.is_("}")):
+            self.fail("put a ',' aftew this case")
+        return node
 
     def pattern(self):
         pos = self.tok.pos
@@ -480,6 +562,11 @@ class Parser:
     def ternary(self):
         """value if condition ewse other"""
         node = self.coalesce()
+        if self.is_("?"):
+            pos = self.next().pos
+            then = self.ternary()
+            self.expect(":")
+            return Node("Ternary", pos, cond=node, then=then, other=self.ternary())
         if not self.is_("if"):
             return node
         pos = self.next().pos
@@ -532,10 +619,36 @@ class Parser:
                 self.expect("]")
             elif self.eat("."):
                 node = Node("Field", pos, value=node, name=self.name())
-            elif self.eat("?"):
+            elif self.is_("?") and not self.chooses():
+                self.next()
                 node = Node("Try", pos, value=node)
             else:
                 return node
+
+    def chooses(self):
+        """Is this `?` the start of `? a : b`? Otherwise it passes an Err on."""
+        depth = 0
+        for token in self.toks[self.i + 1:]:
+            value = token.value if token.kind in ("op", "end") else None
+            if value in ("(", "[", "{"):
+                depth += 1
+            elif value in (")", "]", "}"):
+                if not depth:
+                    return False
+                depth -= 1
+            elif token.kind == "eof" or (not depth and value in (":3", ",", "=", "=>")):
+                return False
+            elif value == ":" and not depth:
+                return True
+        return False
+
+    def new(self, pos):
+        """nyew List<u8>.zewos(n) / nyew HashMap<K, V>() / nyew Cat(...)"""
+        type_, method = self.type_(), None
+        if self.eat("."):
+            method = self.name()
+        self.expect("(")
+        return Node("New", pos, type=type_, method=method, args=self.args(")"))
 
     def lambda_(self, pos):
         self.expect("(")
@@ -564,6 +677,8 @@ class Parser:
         pos = t.pos
         if t.kind == "interp":
             self.next()
+            if len(t.value) == 1 and isinstance(t.value[0], str):
+                return Node("Str", pos, value=t.value[0])
             return Node("Interp", pos, parts=[p if isinstance(p, str) else self.placeholder(p) for p in t.value])
         if t.kind in ("int", "float", "str"):
             self.next()
@@ -574,6 +689,9 @@ class Parser:
             return Node("NoneLit", pos)
         if self.eat("fn"):
             return self.lambda_(pos)
+        if t.kind == "ident" and t.value == "nyew" and self.toks[self.i + 1].kind == "ident":
+            self.next()
+            return self.new(pos)
         if t.kind == "ident":
             name = self.qualified()
             if self.is_("{") and not self.no_struct:

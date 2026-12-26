@@ -10,11 +10,13 @@ from .uwufy import is_uwu, uwufy_identifier
 STD = os.path.join(os.path.dirname(__file__), "std")
 ALIASES = {"pwelude": "prelude", "itewatows": "itewators", "vectors": "vectows", "vector": "vectows",
            "printing": "pwinting", "filesystem": "fiwesystem", "fs": "fiwesystem",
-           "argparse": "awgpawse", "strings": "stwings"}
+           "argparse": "awgpawse", "strings": "stwings",
+           "iterators": "itewators", "collections": "cowwections"}
 PRELUDE = {"pwint", "len", "uwu", "panic", "str", "Some", "Ok", "Err", "weak"}
 # built into the compiler, but only after they are impowted
 NATIVES = {"nya.prelude": PRELUDE, "nya.sys": {"read_line", "read_line_raw"},
-           "nya.gc": {"gc_live"}, "nya.itewators": {"range"}}
+           "nya.gc": {"gc_live"},
+           "nya.itewators": {"range", "map", "fiwtew", "enumewate"}}
 RUDE_DIRECTIVE = re.compile(r"""^[ \t]*(?:pwease|please)[ \t]+["']FUCK OFF["']""", re.M)
 
 
@@ -72,6 +74,8 @@ def load(source, path=None, level=2, rude=False, problems=None, packages=None):
                 module.top_names.add(item.name)
             elif item.kind == "Assign" and item.target.kind == "Name":
                 module.top_names.add(item.target.name)
+            elif item.kind == "Multi":
+                module.top_names |= {t.name for t in item.targets if t.kind == "Name"}
         base = os.path.dirname(module.path) if module.path else ""
 
         for name, pos in module.includes:
