@@ -360,6 +360,8 @@ references are not callable.
 
 ## Example pwojects
 
+`bwainfwick` is a Brainfuck interpreter: `rawrx3 run main.rawr -- hewwo.bf`.
+
 `examples/pwojects/` has a todo list, a bank, a calculator, a word counter (with a C++ header),
 a particle simulation and a small text adventure. Each runs with
 `rawrx3 run examples/pwojects/<name>/main.rawr`.
@@ -375,19 +377,35 @@ a particle simulation and a small text adventure. Each runs with
 - `list.extend(other)` returns `Result<List<T>, str>`, a new list with both.
 - Panics name the line: `panic >w< at main.rawr:12 : divided by zewo`.
 
+## More syntax
+
+- `pwease "ALLOW_OVERFLOW" :3` makes integer math in that file wrap around (`u8` 0 minyus 1 is 255). Dividing by zero and `as` casts that do not fit still panic.
+- `x++ :3` and `x-- :3` (statements only).
+- `a, b = 1, 2 :3`, `a, b = 0 :3`, and `text, ewwow = wead(path) :3`, where `ewwow` is `NYone` when it worked.
+- `cond ? a : b`, next to `a if cond ewse b`.
+- `foweach (i: int, ch: any in enumewate(x)) { }`, `for key, value in map { }` and `for c in text { }`.
+- Match arms need no `case`: `'+' => x++,` ends with a comma, a `{ }` block needs none.
+- `nyew List<u8>.zewos(30000)`, `nyew HashMap<str, int>()`, `nyew Stack<int>()`.
+- `fwom` (or `from`) `a impowt { b, c, } :3`.
+- The `-> Type` of a function can be left out, unless the function calls itself.
+- Types: `chawacter` is a `str`, `int` is an `i32`, `any` means "work it out".
+- Strings have `contains find count split slice repwace stawts_with ends_with twim uppew wowew charAt chaw_code fiwtew map`, lists have `contains map fiwtew join`, and integers have `chaw`. None needs an import.
+- `str.repwace(text, a, b)` is the same as `text.repwace(a, b)`, and `Stwuct.method(obj)` the same as calling it on `obj`.
+- `nya.itewators` also has `map`, `fiwtew` and `enumewate`; `nya.cowwections` has `Stack` and `Queue`.
+
 ## cuddle, the project manager
 
 ```
 cuddle new my_pwoject      # paws/main.rawr, nya~.toml and a .gitignore
 cuddle                     # check every source file here (or: cuddle some/path)
-cuddle me                  # fetch dependencies and build into nest/
+cuddle me                  # fetch dependencies and build into tail/
 cuddle run -- args         # build and run
 cuddle gift ../mathy       # depend on a folder
 cuddle gift https://github.com/someone/toy.git --rev v1
-cuddle ungift mathy
+cuddle take mathy
 cuddle pwease              # beg, then fix every source file
 ```
 
-`paws/` holds the sources and `nest/` what gets built. A dependency is imported by name,
+The folders are a catgirl: `paws/` holds the sources, `tail/` what gets built and `fur/` the fetched git toys. A dependency is imported by name,
 `impowt m-mathy~ :3` for its `paws/mathy.rawr` and `m-mathy.vec~` for `paws/vec.rawr`.
 Git dependencies are pinned to a commit in `nya~.lock`; commit that file.

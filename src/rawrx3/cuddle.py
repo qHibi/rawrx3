@@ -1,7 +1,7 @@
 """cuddle, the rawrx3 pwoject manyagew.
 
-A pwoject is a folder with nya~.toml, its souwces in paws/ and what gets built
-in nest/. Dependencies ("toys") are folders or git repos; nya~.lock remembers
+A pwoject is a folder with nya~.toml, shaped like a catgiwl: souwces in paws/,
+what gets built in tail/, fetched toys in fur/. Dependencies ("toys") are folders or git repos; nya~.lock remembers
 the exact commit of each git one.
 """
 import argparse
@@ -26,8 +26,8 @@ from .fixer import fix_source, write_atomically
 from .modules import RUDE_DIRECTIVE
 from .uwufy import is_uwu, uwufy_identifier
 
-MANIFEST, LOCK, SOURCES, BUILD = "nya~.toml", "nya~.lock", "paws", "nest"
-COMMANDS = ("new", "me", "run", "gift", "ungift", "pwease")
+MANIFEST, LOCK, SOURCES, BUILD, TOYS = "nya~.toml", "nya~.lock", "paws", "tail", "fur"
+COMMANDS = ("new", "me", "run", "gift", "take", "pwease")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 REVISION = re.compile(r"[A-Za-z0-9._/][A-Za-z0-9._/-]*")
 
@@ -108,7 +108,7 @@ def git(*args, cwd):
 
 
 def fetch(project, name, spec, owner, locked):
-    """Clone a git toy into nest/toybox and check out the wanted commit."""
+    """Clone a git toy into fur/ and check out the wanted commit."""
     url, rev = spec["git"], spec.get("rev")
     if not isinstance(url, str) or url.startswith("-"):
         raise Problem(f"toy '{name}' has a stwange git addwess")
@@ -119,7 +119,7 @@ def fetch(project, name, spec, owner, locked):
         commit = locked.get("commit")
         if commit is not None and not REVISION.fullmatch(str(commit)):
             raise Problem(f"{LOCK} is bwoken, dewete it")
-    box = project.root / BUILD / "toybox"
+    box = project.root / TOYS
     target = box / name
     if commit and (target / ".git").is_dir() and git("rev-parse", "HEAD", cwd=target) == commit \
             and git("config", "remote.origin.url", cwd=target) == url:
@@ -220,7 +220,7 @@ def source_files(path):
     project = Project(path) if (path / MANIFEST).is_file() else None
     top = project.sources if project else path
     files = sorted(f for f in top.rglob("*.rawr")
-                   if not {BUILD, ".git", ".venv"} & set(f.relative_to(top).parts))
+                   if not {BUILD, TOYS, ".git", ".venv"} & set(f.relative_to(top).parts))
     if not files:
         raise Problem(f"thewe awe nyo .rawr files in {top}")
     return files, project
@@ -287,9 +287,9 @@ def build(rude, cxx_name=None):
     cxx = find_cxx(cxx_name)
     if not cxx:
         raise Problem("nyo C++ compiler found (need g++ or clang++)")
-    nest = project.root / BUILD
-    nest.mkdir(exist_ok=True)
-    output = str(nest / (project.name + (".exe" if os.name == "nt" else "")))
+    tail = project.root / BUILD
+    tail.mkdir(exist_ok=True)
+    output = str(tail / (project.name + (".exe" if os.name == "nt" else "")))
     result = build_binary(code, output, cxx, color=stderr().is_terminal, include_dir=str(project.main.parent))
     if result.returncode:
         stderr().print(Text.from_ansi(result.stderr))
@@ -319,7 +319,7 @@ def gift(toy, name, rev, force_git):
     base = re.split(r"[/\\:]", str(Path(toy).resolve()) if is_folder else toy.rstrip("/"))[-1]
     name = name or uwu_name(base.removesuffix(".git"))
     if name in project.toys:
-        raise Problem(f"you alweady gave me '{name}'. 'cuddle ungift {name}' first")
+        raise Problem(f"you alweady gave me '{name}'. 'cuddle take {name}' first")
     before = (project.root / MANIFEST).read_text(encoding="utf-8")
     project.toys = {**project.toys, name: spec}
     write_toys(project, project.toys)
@@ -334,15 +334,15 @@ def gift(toy, name, rev, force_git):
     return 0
 
 
-def ungift(name):
+def take(name):
     project = Project.find()
     if name not in project.toys:
         raise Problem(f"you nyevew gave me '{name}'")
     del project.toys[name]
     write_toys(project, project.toys)
     resolve(project)
-    shutil.rmtree(project.root / BUILD / "toybox" / name, ignore_errors=True)
-    note("ungifted", name)
+    shutil.rmtree(project.root / TOYS / name, ignore_errors=True)
+    note("took back", name)
     say("sad", name, "Y-you're taking it back...?")
     return 0
 
@@ -380,7 +380,7 @@ def new(folder):
     (root / SOURCES / "main.rawr").write_text(
         fix_source("fn main() {\n    pwint(h-hewwo fwom youw nyew pwoject~) :3\n}\n"), encoding="utf-8")
     if not (root / ".gitignore").exists():
-        (root / ".gitignore").write_text(f"{BUILD}/\n", encoding="utf-8")
+        (root / ".gitignore").write_text(f"{BUILD}/\n{TOYS}/\n", encoding="utf-8")
     note("made", str(root))
     say("happy", name, "A new pwoject? ...I'll help. Just this once.")
     return 0
@@ -406,7 +406,7 @@ def parse(argv):
     give.add_argument("--name", help="what youw code calls it")
     give.add_argument("--rev", help="git tag, bwanch or commit")
     give.add_argument("--git", action="store_true", help="tweat a folder as a git wepo")
-    sub.add_parser("ungift", help="wemove a dependency").add_argument("name")
+    sub.add_parser("take", help="wemove a dependency").add_argument("name")
     sub.add_parser("pwease", help="beg, then fix evewy souwce file")
     return ap.parse_args(argv)
 
@@ -437,8 +437,8 @@ def main(argv=None):
                 return subprocess.run([binary, *extra]).returncode if binary else 1
             case "gift":
                 return gift(args.toy, args.name, args.rev, args.git)
-            case "ungift":
-                return ungift(args.name)
+            case "take":
+                return take(args.name)
             case "pwease":
                 return pwease()
             case "new":

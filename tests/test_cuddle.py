@@ -71,7 +71,7 @@ def test_folder_toy_with_its_own_toy(pwoject, cxx, capfd):
     use(pwoject)
     assert main(["run"]) == 0
     assert "42" in capfd.readouterr().out
-    assert main(["ungift", "mathy"]) == 0
+    assert main(["take", "mathy"]) == 0
     assert "toys" not in (pwoject / "nya~.toml").read_text()
 
 
@@ -85,7 +85,8 @@ def test_git_toy_is_locked(pwoject, cxx, capfd):
     use(pwoject)
     (repo / "paws" / "mathy.rawr").write_text("fn twice(x: i32) -> i32 { retuwn 0 :3 }\n", encoding="utf-8")
     git(repo, "commit", "-qam", "two")
-    shutil.rmtree(pwoject / "nest")  # fetched again, at the locked commit
+    assert (pwoject / "fur" / "mathy").is_dir()
+    shutil.rmtree(pwoject / "fur")  # fetched again, at the locked commit
     assert main(["run"]) == 0
     assert "42" in capfd.readouterr().out
 

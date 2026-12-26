@@ -12,7 +12,7 @@ RESERVED = {"async", "await", "class", "def", "except", "finawwy", "lambda", "no
 HINTS = {"class": "stwuct + impl", "def": "fn"}
 # spellings from before the current ruleset, kept only to point at the new one
 RENAMED = {
-    "wetuwn": "retuwn", "gwobaw": "globaw", "impw": "impl", "pwus": "plus",
+    "wetuwn": "retuwn", "weturn": "retuwn", "gwobaw": "globaw", "impw": "impl", "pwus": "plus",
     "muwtipwy": "muwtiply", "stw": "str", "Wist": "List", "Wesuwt": "Result", "Resuwt": "Result", "fow": "for", "ow": "or",
     "Nyone": "NYone", "unwwap_ow": "unwrap_or", "Eww": "Err",
     "wen": "len", "wange": "range", "wead_wine": "read_line", "wead_wine_waw": "read_line_raw",
@@ -49,7 +49,7 @@ TOKEN_RE = re.compile(r"""
   | (?P<sound>""" + SOUND_PATTERN + r""")
   | (?P<ident>(?:(?i:(?P<stutter>[a-z])-(?=(?P=stutter))))?[^\W\d]\w*)
   | (?P<end>:3(?!\d))
-  | (?P<op>->|=>|\?\?|==|!=|<=|>=|[{}()\[\],.:;<>=?~])
+  | (?P<op>->|=>|\+\+|--|\?\?|==|!=|<=|>=|[{}()\[\],.:;<>=?~])
 """, re.VERBOSE)
 
 
@@ -242,6 +242,8 @@ def lex(source, level=2, sounds=True, origin=(1, 1), rude=False, trusted=False, 
             name = strip_stutter(text)
             if name == "import":
                 name = "impowt"
+            elif name == "from":
+                name = "fwom"
             if rude:
                 name = PLAIN.get(name, name)
             elif not trusted:
