@@ -10,7 +10,8 @@ from .sounds import SOUND_PATTERN
 from .state import theme
 from .words import BUILTINS, KEYWORDS
 
-OPERATORS = {"plus", "minyus", "muwtiply", "divide", "moduwo", "and", "or", "nyot", "in", "is", "as"}
+OPERATORS = {"plus", "minyus", "muwtiply", "divide", "moduwo", "bitand", "bitow", "bitxow", "bitnyot",
+             "shift_weft", "shift_wight", "and", "or", "nyot", "in", "is", "as"}
 CONSTANTS = {"Twue", "Fawse", "NYone"}
 TYPES = ("boow", "str", "f32", "f64", "Any", "auto", "List", "HashMap", "Result", "Sewf", "Weak")
 

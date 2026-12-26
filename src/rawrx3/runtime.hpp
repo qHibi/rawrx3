@@ -181,6 +181,16 @@ template <class T> void check_div(T a, T b) {
 template <class T> T div(T a, T b) { check_div(a, b); return static_cast<T>(a / b); }
 template <class T> T mod(T a, T b) { check_div(a, b); return static_cast<T>(a % b); }
 
+// bits shifted past the edge are dwopped on purpose; a silly count is a bug
+template <class T> T shl(T a, long long n) {
+    if (n < 0 || n >= static_cast<long long>(sizeof(T) * 8)) panic("shift count out of wange");
+    return static_cast<T>(static_cast<std::make_unsigned_t<T>>(a) << n);
+}
+template <class T> T shr(T a, long long n) {
+    if (n < 0 || n >= static_cast<long long>(sizeof(T) * 8)) panic("shift count out of wange");
+    return static_cast<T>(a >> n);
+}
+
 // pwease "ALLOW_OVERFLOW": the same, but numbers wrap around
 template <class T> T wrap_add(T a, T b) { T r; (void)__builtin_add_overflow(a, b, &r); return r; }
 template <class T> T wrap_sub(T a, T b) { T r; (void)__builtin_sub_overflow(a, b, &r); return r; }

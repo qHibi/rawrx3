@@ -1637,6 +1637,11 @@ class Compiler:
     def e_Unary(self, node, expected):
         if node.op == "not":
             return BOOW, self.tmp(BOOW, f"!{self.cond(node.value)}")
+        if node.op == "bitnyot":
+            t, v = self.expr(node.value, expected)
+            if not is_int(t):
+                err(f"'bitnyot' needs an integew, found {t}", node)
+            return t, self.tmp(t, f"static_cast<{self.cpp(t)}>(~{v})")
         if node.value.kind == "Int":
             return self.e_Int(node.value, expected, -node.value.value)
         if node.value.kind == "Float":
@@ -1693,6 +1698,17 @@ class Compiler:
                 err(f"can't compawe {lt}", node)
             eq = f"({lv} == {rv})"
             return BOOW, self.tmp(BOOW, eq if op == "==" else f"!{eq}")
+        if op in ("shift_weft", "shift_wight"):
+            # the count can be any integew type, the wesuwt is the weft side's
+            hint = expected
+            while hint is not None and hint.name == "opt":
+                hint = hint.args[0]
+            lt, lv = self.expr(node.left, hint if hint is not None and is_int(hint) else None)
+            rt, rv = self.expr(node.right, None)
+            if not (is_int(lt) and is_int(rt)):
+                err(f"'{op}' needs integews, got {lt} and {rt}", node)
+            fn = "shl" if op == "shift_weft" else "shr"
+            return lt, self.tmp(lt, f"rawr::{fn}<{self.cpp(lt)}>({lv}, static_cast<long long>({rv}))")
         ordering = op in ("<", ">", "<=", ">=")
         hint = None if ordering else expected
         while hint is not None and hint.name == "opt":
@@ -1706,6 +1722,11 @@ class Compiler:
             return BOOW, self.tmp(BOOW, f"{lv} {op} {rv}")
         if lt == STW and op == "plus":
             return STW, self.tmp(STW, f"{lv} + {rv}")
+        if op in ("bitand", "bitow", "bitxow"):
+            if not is_int(lt):
+                err(f"'{op}' needs integews, found {lt}", node)
+            sym = {"bitand": "&", "bitow": "|", "bitxow": "^"}[op]
+            return lt, self.tmp(lt, f"static_cast<{self.cpp(lt)}>({lv} {sym} {rv})")
         if is_int(lt):
             fn = {"plus": "add", "minyus": "sub", "muwtiply": "mul", "divide": "div", "moduwo": "mod"}[op]
             if node.mod.overflow:

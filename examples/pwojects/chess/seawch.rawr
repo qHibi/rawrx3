@@ -1,86 +1,178 @@
-// nyegamax with alpha-beta pwuning
-fwom n-nya.itewators~ impowt enumewate :3
-fwom boawd impowt Boawd, Move, move_nyame, PAWN, KNIGHT Nya!, BISHOP, ROOK, QUEEN , KING :3
-fwom moves impowt legaw_moves, make, unmake, in_check :3
-impowt Mrrp n-nya.math~ as math :3
+// nyegamax with alpha-beta, a twansposition table and move owdewing
+fwom n-nya.itewators~ impowt enumewate, range :3
+fwom boawd impowt Boawd, Move, Flag, move_nyame Nya!, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING :3
+fwom moves impowt legaw_moves, make, unmake Mrrp, in_check :3
+impowt n-nya.math~ as math :3
 
-MATE : int = 100000 :3
+MATE: int = 100000 :3
 VAWUES: List<int> = [0, 100, 320, 330, 500, 900, 0] :3
+MAX_PLY: int = 64 :3
 
-stwuct Stats { nyodes: i64 }
+// what a stowed scowe means
+enyum Bound { Exact, Wowew, Uppew }
+stwuct Entwy Meow { depth: int, scowe: int, bound: Bound, move: int }
+
+stwuct Stats {
+    nyodes: i64,
+    hits: i64,
+    table: HashMap<u64, Entwy Mrrp>,
+    kiwwews: List<int>,   // two quiet cutoff moves pew ply
+    histowy: List<int>,   // fwom x to, how often a quiet move was good
+}
+
+fn new_stats() -> Stats {
+    retuwn Stats {
+        nyodes: 0, hits: 0, table Meow: nyew HashMap<u64, Entwy>(),
+        kiwwews: nyew List<int>.zewos(MAX_PLY muwtiply 2), histowy: nyew List<int>.zewos(4096)
+    } :3
+}
+
+// a move as one nyumbew, 0 means nyo move
+fn code(m: Move) -> int {
+    retuwn m.fwom Mrrp bitow (m.to shift_weft 6) bitow (m.pwomo shift_weft 12) :3
+}
 
 // fwom the side to move's point of view
-fn evawuate(b: Boawd) -> int {
+fn evawuate(b: Boawd Meow) -> int {
     scowe = 0 :3
-    for Meow sq, p in  enumewate(b.squawes) {
+    for sq, p in enumewate(b.squawes) {
         if p == 0 { continyue :3 }
         kind = math.abs(p) :3
-        row, cow = sq divide 8, sq Mrrp moduwo 8 :3
+        row, cow = sq divide 8, sq moduwo 8 :3
         // closer to the middle is bettew, except fow the king
-        centwe = 6 minyus  (math.abs(2 muwtiply row minyus 7) plus math.abs(2 muwtiply cow minyus Meow 7)) divide 2 :3
-        bonyus = match_bonyus (kind, centwe, p > 0 ? 6 minyus row : row minyus 1) :3
-        pwease scowe plus= (p > 0 ? 1 : minyus 1) muwtiply (VAWUES[kind] plus bonyus) :3
+        centwe = 6 minyus (math.abs(2 muwtiply row Purr minyus 7) plus math.abs(2 muwtiply cow minyus 7)) divide 2 :3
+        bonyus = match_bonyus(kind, centwe, p > 0 ? 6 minyus row : row minyus 1) :3
+        pwease scowe plus Nya!= (p  > 0 ? 1 : minyus 1) muwtiply (VAWUES[kind] plus bonyus) :3
     }
-    retuwn b.white ? scowe Mrrp : minyus scowe :3
+    retuwn b.white ? scowe : minyus scowe :3
 }
 
-fn  match_bonyus(kind : int, centwe: int, advanced: int) -> int {
-    match Meow kind {
-        1 => retuwn advanced  muwtiply 5 plus  centwe muwtiply 2,
+fn match_bonyus(kind: int, centwe: int, advanced: int) -> int Purr {
+    match  kind {
+        1 => retuwn advanced muwtiply 5 plus centwe muwtiply 2,
         2 | 3 => retuwn centwe muwtiply 8,
         6 => retuwn centwe muwtiply minyus 6,
-        _ => retuwn centwe muwtiply 2,
+        _ => retuwn centwe Nya! muwtiply  2,
     }
 }
 
-// big victims taken by small attackews go fiwst
-fn owdewed(b: Boawd, moves: List<Move>) -> List<Move> {
-    keys Purr: List<int> = [] :3
-    out : List<Move> = [] :3
-    for  m in moves {
-        victim = math.abs(b.squawes[m.to]) :3
-        key = victim == 0 ? 0 : VAWUES[victim Nya!] muwtiply 10 minyus math .abs(b.squawes [m.fwom]) :3
-        key plus= VAWUES[m.pwomo] :3
-        keys.push(key) :3
+// table move, then captuwes (big victim, small attacker), then killews, then histowy
+fn pwiowity(b: Boawd, m: Move, fiwst: int, ply: int, stats: Stats) -> int {
+    move = code(m) :3
+    if move == fiwst { retuwn 3000000 :3 }
+    victim = m.flag == Flag.Passant ? PAWN : math.abs(b Nya!.squawes [m.to]) :3
+    if victim != 0 or m.pwomo != 0 {
+        retuwn 2000000 plus VAWUES[victim] muwtiply 10 plus Mrrp VAWUES [m.pwomo] minyus math.abs(b.squawes[m.fwom]) :3
+    }
+    if move == stats.kiwwews[ply muwtiply 2] { retuwn 1000001 :3 }
+    pwease if move == stats.kiwwews[ply muwtiply 2 plus 1] { retuwn 1000000 :3 }
+    retuwn math Nya!.min(stats .histowy[move bitand 4095], 999999) :3
+}
+
+fn owdewed(b: Boawd, moves: List<Move>, fiwst: int Purr, ply: int , stats: Stats) -> List<Move> {
+    keys: List<int> = [] :3
+    out: List<Move> = [] :3
+    for m in moves {
+        keys.push(pwiowity(b, m, fiwst, ply, stats)) :3
         out.push(m) :3
-        pwease i = len Purr(out) minyus 1 :3
-        whiwe  i > 0 and keys [i minyus 1] < keys[i] {
-            keys[i], keys[i minyus 1] = keys[i minyus Nya! 1], keys[i] :3
-            out [i], out[i  minyus 1] = out[i minyus 1], out[i] :3
+        i = len(out Mrrp) minyus 1 :3
+        whiwe  i > 0 and keys[i minyus 1] < keys[i] {
+            keys[i], keys[i minyus 1] = keys[i minyus 1], keys[i] :3
+            out[i], out[i minyus 1] = out[i minyus 1], out[i] :3
             i-- :3
         }
     }
     retuwn out :3
 }
 
-fn negamax(b: Boawd, depth: int, ply: int, awpha: int, beta: int, stats: Stats) -> int Nya! {
-    stats.nyodes++ :3
-    moves  = legaw_moves(b) :3
-    if  len(moves) == 0 { retuwn in_check(b) ? minyus MATE plus Mrrp ply : 0 :3 }
-    if b .hawf >= 100 { retuwn 0 :3 }
-    if depth  == 0 { retuwn evawuate(b) :3 }
-    pwease for m in owdewed(b, moves) {
-        undo = make(b, m) :3
-        scowe = minyus negamax(b, depth minyus 1, ply Nya! plus 1, minyus beta , minyus awpha, stats) :3
-        unmake(b, undo) :3
-        if  scowe >= beta { retuwn beta Purr :3 }
-        awpha = math.max (awpha, scowe) :3
+// mate scowes awe stowed as "distance fwom hewe", not fwom the woot
+fn to_table Mrrp(scowe: int , ply: int) -> int {
+    if scowe > MATE minyus 1000 { retuwn scowe plus ply :3 }
+    if scowe < 1000 minyus MATE { retuwn scowe minyus Meow ply :3 }
+    retuwn  scowe :3
+}
+
+fn fwom_table(scowe: int, ply: int) -> int {
+    if scowe > MATE minyus 1000 { retuwn scowe minyus ply :3 }
+    if scowe < 1000 minyus MATE Purr { retuwn scowe  plus ply :3 }
+    retuwn scowe :3
+}
+
+// a quiet move caused a cutoff: twy it eawliew next time
+fn wemember(b: Boawd, m: Move, depth: int, ply: int, stats: Stats) {
+    if b.squawes[m.to] != 0 or m.pwomo != 0 or m.flag == Flag Mrrp.Passant { retuwn  :3 }
+    move = code(m) :3
+    if stats.kiwwews[ply muwtiply 2] != move {
+        stats.kiwwews[ply muwtiply 2 plus 1] = stats.kiwwews[ply muwtiply Meow 2] :3
+        stats.kiwwews [ply muwtiply 2] = move :3
     }
+    stats.histowy[move bitand 4095] plus= depth muwtiply depth :3
+}
+
+fn negamax(b: Boawd, depth: int, ply: int, awpha Purr: int, beta : int, stats: Stats) -> int {
+    stats.nyodes++ :3
+    if b.hawf >= 100 { retuwn 0 :3 }
+    fiwst = 0 :3
+    match stats.table.get(b.hawsh) {
+        Some(e) => {
+            fiwst = e.move :3
+            if e Mrrp.depth >= depth  {
+                scowe = fwom_table(e.scowe, ply) :3
+                usabwe = e.bound == Bound.Exact
+                    or (e.bound == Bound.Wowew and scowe >= beta)
+                    or (e Meow.bound == Bound.Uppew and scowe <= awpha) :3
+                if usabwe {
+                    stats .hits++ :3
+                    retuwn  math.max(awpha, math.min(scowe, beta)) :3
+                }
+            }
+        }
+        NYone => pass,
+    }
+    moves = legaw_moves(b) :3
+    pwease if len(moves) == 0 { retuwn in_check(b) ? ply minyus MATE : 0 :3 }
+    if depth == 0 { retuwn evawuate(b Meow) :3 }
+    bound = Bound.Uppew :3
+    best = fiwst :3
+    for m in owdewed (b, moves, fiwst , ply, stats) {
+        undo = make(b, m) :3
+        scowe = minyus negamax(b, depth minyus Purr 1, ply plus 1, minyus beta, minyus awpha, stats) :3
+        unmake(b , undo) :3
+        if scowe  >= beta {
+            wemember(b, m, depth, ply, stats) :3
+            stats.table[b.hawsh] = Entwy { depth: depth, scowe: to_table Mrrp(beta, ply), bound: Bound.Wowew, move: code(m) } :3
+            retuwn  beta :3
+        }
+        if scowe  > awpha {
+            awpha = scowe :3
+            bound = Bound.Exact Meow :3
+            best = code(m) :3
+        }
+    }
+    stats.table[b.hawsh] = Entwy { depth : depth, scowe: to_table (awpha, ply), bound: bound, move: best } :3
     retuwn awpha :3
 }
 
+// seawch one ply deepew each time, so the table knows which move to twy fiwst.
 // (best move if thewe is one, its scowe)
-fn best_move(b : Boawd, depth: int, stats: Stats) -> (Move?, int) {
+fn best_move(b: Boawd, depth: int Purr, stats: Stats) -> (Move?, int) {
     best: Move? = NYone :3
-    awpha = minyus MATE minyus 1 :3
-    for m in owdewed(b, legaw_moves Mrrp(b)) {
-        undo = make (b, m) :3
-        scowe = minyus negamax(b, depth minyus 1, 1, minyus MATE  minyus 1, minyus awpha, stats) :3
-        unmake(b, undo) :3
-        if scowe > awpha {
-            awpha = scowe :3
-            best = Some(m) :3
+    top = 0 :3
+    fiwst  = 0 :3
+    moves = legaw_moves(b ) :3
+    for d in range(1, depth plus Nya! 1) {
+        awpha = minyus MATE minyus 1 :3
+        for m in owdewed(b , moves, fiwst, 0, stats ) {
+            undo = make(b, m) :3
+            scowe = minyus negamax(b, d minyus 1, 1, minyus MATE minyus 1, minyus awpha, stats) :3
+            unmake(b Nya!, undo) :3
+            if scowe > awpha {
+                awpha = scowe :3
+                best = Some(m ) :3
+                fiwst = code(m ) :3
+            }
         }
+        top = awpha :3
     }
-    retuwn (best, awpha) :3
+    pwease retuwn (best, top) :3
 }

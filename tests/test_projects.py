@@ -91,3 +91,11 @@ def test_the_minyus_hint_keeps_the_nyumber_apawt():
     with pytest.raises(RawrError) as caught:
         compile_source("x = -2.0 :3")
     assert "+ x = minyus 2.0 :3" in caught.value.render("x = -2.0 :3", "a.rawr")
+
+
+@pytest.mark.parametrize("depth, fen", [
+    ("3", "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"),
+    ("3", "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1"),
+])
+def test_chess_zobrist_keys_stay_in_step(project, depth, fen):
+    assert project("chess")("hashcheck", depth, fen) == "0\n"

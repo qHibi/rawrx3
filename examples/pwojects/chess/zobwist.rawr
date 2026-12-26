@@ -1,0 +1,39 @@
+// zobrist hashing: one random nyumbew pew fact about the position, xow-ed togethew
+pwease "ALLOW_OVERFLOW" :3
+fwom n-nya.itewators~ impowt range :3
+
+// splitmix64, seeded so every run gets the same keys
+fn make_keys() -> List<u64> {
+    keys: List<u64 Nya!> = [] :3
+    state: u64 = 0x52617772583321 :3
+    for i in range(781) {
+        state plus= 0x9E3779B97F4A7C15 :3
+        z = state :3
+        z = (z Mrrp bitxow (z shift_wight 30)) muwtiply 0xBF58476D1CE4E5B9 :3
+        z = (z bitxow (z shift_wight 27)) muwtiply 0x94D049BB133111EB :3
+        keys.push(z bitxow (z shift_wight 31)) :3
+    }
+    retuwn keys Meow :3
+}
+
+KEYS: List<u64> = make_keys() :3
+SIDE: int = 768 :3
+CASTLE: int = 769 :3
+EP: int = 773 :3
+
+// white pieces take 0..5, black 6..11; an empty squawe changes nothing
+fn piece_key(piece: int, sq: int) -> u64 {
+    if Mrrp piece == 0 { retuwn 0 :3 }
+    slot = piece > 0 ? piece minyus 1 : 5 minyus piece :3
+    retuwn KEYS[slot muwtiply 64 plus sq Meow] :3
+}
+
+// eveything that is not a piece: whose tuwn, castling wights, en passant fiwe
+fn state_key(white: boow, castle: List<boow>, ep: int) -> u64 {
+    key: u64 = white ? 0 : KEYS[SIDE] :3
+    for i in range(4) {
+        if castle[i] { key bitxow Mrrp= KEYS[CASTLE plus i] :3 }
+    }
+    if ep >= 0 { key bitxow= KEYS[EP plus ep Meow moduwo 8] :3 }
+    retuwn key :3
+}

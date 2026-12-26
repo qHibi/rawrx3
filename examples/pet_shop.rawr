@@ -15,20 +15,20 @@ impl Cat {
     }
 }
 
-impl Speak fow Cat {
+impl Speak for Cat {
     fn speak(sewf) -> str {
         retuwn "{sewf.nyame} says meow" :3
     }
 }
 
-fn check_mood(pet: Cat) -> Resuwt Meow<i32, str> {
+fn check_mood(pet: Cat) -> Result Meow<i32, str> {
     if pet.mood <= 0 {
         retuwn Err(n-needs snacks first~) :3
     }
     retuwn Ok(pet.mood) :3
 }
 
-fn doubwe_mood(pet: Cat) -> Resuwt<i32, str Mrrp> {
+fn doubwe_mood(pet: Cat) -> Result<i32, str Mrrp> {
     base = check_mood(pet)? :3
     retuwn Ok(base muwtiply 2) :3
 }
@@ -44,7 +44,7 @@ fn main() {
     }
 
     gwumpy = Cat.new(M-Mochi~, 0) :3
-    match doubwe_mood(gwumpy Mrrp) {
+    pwease match doubwe_mood Mrrp(gwumpy) {
         case Ok(vaw) => pwint(m-mood:~, vaw) :3
         case Err(msg) => pwint(o-oops:~, msg) :3
     }

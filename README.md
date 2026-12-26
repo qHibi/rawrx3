@@ -86,6 +86,8 @@ input too; `read_line_raw()` does not.
 **The compiler is a tsundere.** Every error comes with attitude.
 
 **Operators** are words: `plus`, `minyus`, `muwtiply`, `divide`, `moduwo`.
+Bits have words too: `bitand`, `bitow`, `bitxow`, `bitnyot`, `shift_weft`, `shift_wight`
+(integers only; a shift count outside the type's width panics).
 Also `and`, `or`, `nyot`, `in`, `is`, `as`, and `== != < > <= >=`.
 
 **Keywords**: `fn stwuct dyn impl if ewif ewse whiwe for in match case retuwn
@@ -360,7 +362,8 @@ references are not callable.
 
 ## Example pwojects
 
-`chess` is a chess engine with full move generation and a depth 5 alpha-beta search\n(`rawrx3 run main.rawr` to play, `-- perft 4` to count moves).\n\n`bwainfwick` is a Brainfuck interpreter: `rawrx3 run main.rawr -- hewwo.bf`.
+`chess` is a chess engine with full move generation and a depth 5 alpha-beta search,
+Zobrist hashing, a transposition table and move ordering (`-- hashcheck 3` tests the keys)\n(`rawrx3 run main.rawr` to play, `-- perft 4` to count moves).\n\n`bwainfwick` is a Brainfuck interpreter: `rawrx3 run main.rawr -- hewwo.bf`.
 
 `examples/pwojects/` has a todo list, a bank, a calculator, a word counter (with a C++ header),
 a particle simulation and a small text adventure. Each runs with
@@ -368,7 +371,8 @@ a particle simulation and a small text adventure. Each runs with
 
 ## Operators and list methods
 
-- `x plus= 1 :3`, and `minyus=`, `muwtiply=`, `divide=`, `moduwo=`.
+- `x plus= 1 :3`, and `minyus=`, `muwtiply=`, `divide=`, `moduwo=`, `bitand=`, `bitow=`,
+  `bitxow=`, `shift_weft=`, `shift_wight=`.
 - `a if cond ewse b`
 - `maybe ?? fallback`: the left side is a `T?`; the right side only runs when it is `NYone`.
 - `m[key] = value` adds a new key to a `HashMap`.

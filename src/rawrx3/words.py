@@ -8,6 +8,7 @@ KEYWORDS = {
     "or", "pass", "retuwn", "whiwe", "stwuct", "enyum", "dyn", "impl", "impowt", "fwom",
     # word operators
     "plus", "minyus", "muwtiply", "divide", "moduwo",
+    "bitand", "bitow", "bitxow", "bitnyot", "shift_weft", "shift_wight",
     "pwease", "pwivate",
 }
 BUILTINS = {"pwint", "str", "len", "panic", "Some", "Ok", "Err", "read_line",

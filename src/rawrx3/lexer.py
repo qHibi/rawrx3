@@ -20,7 +20,8 @@ RENAMED = {
 }
 
 WORD_OPERATORS = {"+": "plus", "-": "minyus", "*": "muwtiply",
-                  "/": "divide", "%": "moduwo"}
+                  "/": "divide", "%": "moduwo",
+                  "^": "bitxow", "&": "bitand"}
 ESCAPES = {"'": "'", "~": "~", "{": "{", "}": "}", "n": "\n", "t": "\t", "r": "\r", "0": "\0", "\\": "\\", '"': '"'}
 
 

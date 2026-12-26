@@ -34,11 +34,16 @@ class Node:
         self.__dict__.update(fields)
 
 
-COMPOUND = ("plus", "minyus", "muwtiply", "divide", "moduwo")
+COMPOUND = ("plus", "minyus", "muwtiply", "divide", "moduwo",
+            "bitand", "bitow", "bitxow", "shift_weft", "shift_wight")
 BINARY = [  # lowest precedence first
     ("or",),
     ("and",),
     ("==", "!=", "<", ">", "<=", ">=", "in", "is"),
+    ("bitow",),
+    ("bitxow",),
+    ("bitand",),
+    ("shift_weft", "shift_wight"),
     ("plus", "minyus"),
     ("muwtiply", "divide", "moduwo"),
 ]
@@ -630,6 +635,9 @@ class Parser:
         if self.is_("minyus"):
             pos = self.next().pos
             return Node("Unary", pos, op="minus", value=self.unary())
+        if self.is_("bitnyot"):
+            pos = self.next().pos
+            return Node("Unary", pos, op="bitnyot", value=self.unary())
         return self.postfix()
 
     def args(self, close):
