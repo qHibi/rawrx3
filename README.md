@@ -366,7 +366,8 @@ references are not callable.
 ## Example pwojects
 
 `chess` is a chess engine with full move generation and a depth 5 alpha-beta search,
-Zobrist hashing, a transposition table and move ordering (`-- hashcheck 3` tests the keys)\n(`rawrx3 run main.rawr` to play, `-- perft 4` to count moves).\n\n`badappwe` plays a video in the terminal as half-block characters, in step with the clock
+Zobrist hashing, a transposition table and move ordering (`-- hashcheck 3` tests the keys)\n(`rawrx3 run main.rawr` to play, `-- perft 4` to count moves).\n\n`badappwe` plays a video in the terminal as half-block characters. With `--sound` the pictures follow
+ffplay's audio clock, so they wait for the speakers and skip ahead if they fall behind
 (needs `ffmpeg`; `ffplay` for `--sound`; bring your own video):
 `rawrx3 run main.rawr -- badapple.mp4 --sound`. `video.hpp` pipes the frames from ffmpeg.
 
