@@ -2,3 +2,10 @@
 
 // the awguments aftew --
 fn awgs() -> List<str> { retuwn nyative_args() :3 }
+
+// miwwiseconds on a clock that never goes backwards, and sweeping
+fn miwwis() -> i64 { retuwn nyative_millis() :3 }
+fn sweep_ms(ms: i64) { nyative_sleep(ms) :3 }
+
+// stop wight now
+fn exit(code: i32) { nyative_exit(code) :3 }

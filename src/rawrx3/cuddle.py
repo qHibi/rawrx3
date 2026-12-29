@@ -19,6 +19,7 @@ from rich.text import Text
 from . import begging, heart, highlight, pet, state
 from .cheader import INCLUDE, included_names
 from .cli import GO_AWAY, build_binary, find_cxx
+from .cli import run_program
 from .compiler import compile_source
 from .console import stderr, stdout
 from .errors import RawrError
@@ -470,7 +471,7 @@ def main(argv=None):
             case "run":
                 binary = build(rude, args.cxx)
                 stdout().file.flush()
-                return subprocess.run([binary, *extra]).returncode if binary else 1
+                return run_program([binary, *extra]) if binary else 1
             case "fetch":
                 return fetch_toy(args.toy, args.name, args.rev, args.git)
             case "gift":

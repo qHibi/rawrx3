@@ -2,6 +2,7 @@ import argparse
 import os
 import random
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,17 @@ from .errors import RawrError
 from .fixer import fix_source, write_atomically
 from .modules import RUDE_DIRECTIVE
 from .uwufy import LEVELS, preprocess
+
+def run_program(command):
+    """Run a built program. Ctrl+C is the program's to deal with: we only wait."""
+    # a Python handler (unlike SIG_IGN) is back to the default in the child
+    before = signal.signal(signal.SIGINT, lambda *_: None)
+    try:
+        code = subprocess.run(command).returncode
+    finally:
+        signal.signal(signal.SIGINT, before)
+    return 128 - code if code < 0 else code
+
 
 GO_AWAY = ("Hmph, Go do it yourself b-baka!!!", "Hmph! Check it yourself, b-baka!!!",
            "W-why would I check anything for YOU?! Go do it yourself, baka!",
@@ -199,6 +211,6 @@ def main(argv=None):
         if not rude:
             visit.done(True, key=args.file)
         if args.command == "run":
-            return subprocess.run([output, *extra]).returncode
+            return run_program([output, *extra])
     stdout().print(Text.assemble(("built ", "bold green"), (output, "bold cyan")))
     return 0

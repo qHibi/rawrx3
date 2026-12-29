@@ -22,7 +22,7 @@ RENAMED = {
 WORD_OPERATORS = {"+": "plus", "-": "minyus", "*": "muwtiply",
                   "/": "divide", "%": "moduwo",
                   "^": "bitxow", "&": "bitand"}
-ESCAPES = {"'": "'", "~": "~", "{": "{", "}": "}", "n": "\n", "t": "\t", "r": "\r", "0": "\0", "\\": "\\", '"': '"'}
+ESCAPES = {"e": "\x1b", "'": "'", "~": "~", "{": "{", "}": "}", "n": "\n", "t": "\t", "r": "\r", "0": "\0", "\\": "\\", '"': '"'}
 
 
 # what the plain spellings mean once you told the compiler to fuck off

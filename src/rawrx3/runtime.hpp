@@ -1,4 +1,6 @@
 // rawrx3 runtime: reference counting GC, checked math, containers. :3
+#include <chrono>
+#include <thread>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -618,6 +620,14 @@ inline Rc<List<std::string>> list_dir(const std::string& p) {
 }
 
 inline Rc<List<std::string>> args() { return Rc<List<std::string>>(new List<std::string>(program_args())); }
+// a clock that never jumps, and a nap
+inline int64_t millis() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+inline void sleep(int64_t ms) {
+    if (ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
 inline void exit(int32_t code) { std::cout.flush(); std::exit(code); }
 
 inline Rc<List<std::string>> split(const std::string& s, const std::string& sep) {

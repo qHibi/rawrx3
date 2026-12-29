@@ -1,0 +1,53 @@
+"""The Bad Apple player, and the clock, sleep and escape it needed."""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from rawrx3.fixer import fix_source
+
+PLAYER = Path(__file__).parent.parent / "examples" / "pwojects" / "badappwe" / "main.rawr"
+
+
+def test_clock_sleep_and_escape(run):
+    source = """fwom n-nya.sys~ impowt miwwis, sweep_ms :3
+befowe = miwwis() :3
+sweep_ms(30) :3
+pwint(miwwis() minyus befowe >= 30) :3
+pwint("\\e[0m") :3
+"""
+    assert run(fix_source(source)).stdout == "Twue\n\x1b[0m\n"
+
+
+def test_exit_code(run):
+    source = """fwom n-nya.sys~ impowt exit :3
+exit(3) :3
+"""
+    assert run(fix_source(source)).returncode == 3
+
+
+def play(*args):
+    return subprocess.run([sys.executable, "-m", "rawrx3", "run", str(PLAYER), "--", *args],
+                          capture_output=True, text=True, encoding="utf-8", timeout=120)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_player_draws_every_frame(tmp_path):
+    video = tmp_path / "half white.mkv"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=white:s=32x48:r=10:d=0.5",
+                    "-vf", "pad=64:48:0:0:black", "-c:v", "ffv1", str(video)], check=True)
+    done = play(str(video), "--width", "16", "--fps", "10")
+    assert done.returncode == 0, done.stderr
+    frames = done.stdout.split("\x1b[H")[1:]
+    assert len(frames) == 5
+    assert frames[0].split("\n")[:6] == ["█" * 8 + " " * 8] * 6
+    assert done.stdout.endswith("\x1b[?25h")
+
+
+def test_player_says_what_is_wrong(tmp_path):
+    assert play().returncode == 2
+    missing = play(str(tmp_path / "no.mp4"))
+    assert missing.returncode == 1
+    assert "can't open" in missing.stderr

@@ -348,6 +348,9 @@ fn main() {
 }
 ```
 
+`nya.sys` has `miwwis()`, `sweep_ms(ms)` and `exit(code)`, and strings know `\e` for
+terminal escapes.
+
 ## Calling C++
 
 ```
@@ -363,7 +366,11 @@ references are not callable.
 ## Example pwojects
 
 `chess` is a chess engine with full move generation and a depth 5 alpha-beta search,
-Zobrist hashing, a transposition table and move ordering (`-- hashcheck 3` tests the keys)\n(`rawrx3 run main.rawr` to play, `-- perft 4` to count moves).\n\n`bwainfwick` is a Brainfuck interpreter: `rawrx3 run main.rawr -- hewwo.bf`.
+Zobrist hashing, a transposition table and move ordering (`-- hashcheck 3` tests the keys)\n(`rawrx3 run main.rawr` to play, `-- perft 4` to count moves).\n\n`badappwe` plays a video in the terminal as half-block characters, in step with the clock
+(needs `ffmpeg`; `ffplay` for `--sound`; bring your own video):
+`rawrx3 run main.rawr -- badapple.mp4 --sound`. `video.hpp` pipes the frames from ffmpeg.
+
+`bwainfwick` is a Brainfuck interpreter: `rawrx3 run main.rawr -- hewwo.bf`.
 
 `examples/pwojects/` has a todo list, a bank, a calculator, a word counter (with a C++ header),
 a particle simulation and a small text adventure. Each runs with

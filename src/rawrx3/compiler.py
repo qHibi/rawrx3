@@ -144,6 +144,7 @@ NATIVE_SIGNATURES = {  # name -> (parameter types, return type)
     "exists": ((STW,), BOOW), "is_dir": ((STW,), BOOW), "remove": ((STW,), BOOW),
     "mkdir": ((STW,), BOOW), "list_dir": ((STW,), STRINGS),
     "args": ((), STRINGS), "exit": ((I32,), VOID),
+    "millis": ((), Type("i64")), "sleep": ((Type("i64"),), VOID),
     "split": ((STW, STW), STRINGS), "find": ((STW, STW), I32), "slice": ((STW, I32, I32), STW),
     "parse_int": ((STW,), Type("opt", (Type("i64"),))), "parse_float": ((STW,), Type("opt", (F64,))),
 }

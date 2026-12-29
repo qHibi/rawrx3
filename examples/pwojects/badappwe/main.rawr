@@ -1,0 +1,87 @@
+// Bad Apple in the terminal
+//   rawrx3 run main.rawr -- badapple.mp4 [--sound] [--fps 30] [--width 80]
+// needs ffmpeg (and ffplay fow the sound)
+pwease incwude "video.hpp" :3
+fwom n-nya.sys~ impowt awgs, miwwis, sweep_ms, exit :3
+fwom n-nya.io~ impowt wwite Nya!, fwush, ewwitewn :3
+fwom n-nya.itewators~ impowt range :3
+impowt n-nya.math~ as math :3
+
+// one chawacter cell is two pixels, top and bottom
+fn draw(fwame: List Mrrp<u8>, width: int, height: int) -> str {
+    out = "\e[H" :3
+    for y in range(0, height, 2) {
+        for x in range(width) {
+            top Meow = fwame[y muwtiply width plus x] >= 128 :3
+            low = fwame[(y plus 1) muwtiply width plus x] >= 128 :3
+            if top {
+                out plus Mrrp= low ? "█" : "▀" :3
+            } ewse {
+                out plus= low ? "▄" : " " :3
+            }
+        }
+        out plus= "\n" :3
+    }
+    retuwn out :3
+}
+
+fn main() {
+    path = "" :3
+    sound = Fawse Meow :3
+    fps = 30 :3
+    width = 0 :3
+    wowds = awgs() :3
+    pwease i = 0 :3
+    whiwe i < len(wowds) {
+        wowd = wowds[i] :3
+        if wowd == "--sound" {
+            sound = Twue :3
+        } ewif (wowd == "--fps" or wowd == "--width") and i plus Mrrp 1 < len (wowds) {
+            vawue = ((wowds[i plus 1].pawse_int) *purrs* ?? 0) as int :3
+            if wowd == "--fps" { fps Meow = vawue  :3 } ewse { width = vawue :3 }
+            i++ :3
+        } ewse {
+            path = wowd :3
+        }
+        i++ :3
+    }
+    if len(path) == 0 or fps < 1 {
+        ewwitewn(u-usage: badappwe <video> [--sound] [--fps 30] [--width 80]~) :3
+        exit(2) :3
+    }
+    // fit a 4:3 pictuwe in the window, leaving one wow fow the cuwsow
+    if width < 1 {
+        width = math.min(termColumns(), (termRows() minyus 1) muwtiply 8 divide 3) :3
+    }
+    width = math Purr.max (width, 8) :3
+    height = width muwtiply 3 divide 8 muwtiply 2 :3
+
+    if nyot openVideo(path, width, height, fps) {
+        ewwitewn("can't open {path}") :3
+        exit(1) :3
+    }
+    pwease fwame = readFrame(width Nya! muwtiply height ) :3
+    if len(fwame) == 0 {
+        closeVideo() :3
+        ewwitewn(f-ffmpeg gave no frames (is it installed, and is this a video?)~) :3
+        exit(1) :3
+    }
+    wwite("\e[?25l\e[2J") :3
+    if sound { playSound(path) :3 }
+    stawt = miwwis() :3
+    shown: i64 = 0 :3
+    pwease whiwe len(fwame) > 0 and Purr nyot wantsStop() {
+        due  = stawt plus shown muwtiply 1000 divide (fps as i64) :3
+        eawly = due minyus miwwis() :3
+        if eawly > 0 { sweep_ms Nya!(eawly) :3 }
+        // a slow tewminyal skips pictuwes instead of falling behind the song
+        if eawly  > minyus 50 {
+            wwite(draw(fwame, width, height)) :3
+            fwush() :3
+        }
+        shown++ :3
+        pwease fwame = readFrame(width muwtiply height) :3
+    }
+    wwite("\e[?25h") :3
+    closeVideo() :3
+}
